@@ -6,7 +6,6 @@ const DEF_DAYS={'Full body lift':['Mon','Wed','Fri'],'Conditioning':['Tue','Thu'
 const FULL={Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'};
 const MUSCLES=['Chest','Back','Shoulders','Arms','Legs','Glutes','Core','Full body'];
 const INTS=['Light','Moderate','Hard','Max effort'];
-const PRS=[['bench','Bench'],['squat','Squat'],['deadlift','Deadlift'],['ohp','Overhead press']];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -112,9 +111,8 @@ function renderMe(){
   const nm=P.name||'';const ph=okPhoto(P.photo);
   const stat=(l,v,u)=>`<div class="stat"><small>${l}</small><b>${v?esc(v)+(u?`<em>${u}</em>`:''):'<span style="color:var(--dim)">–</span>'}</b></div>`;
   let h=`<div class="prof"><div class="avwrap"><button class="ava" id="ava" aria-label="Change photo">${ph?`<img alt="Your photo" src="${ph}">`:`<i>${esc((nm.trim()[0]||'?').toUpperCase())}</i>`}</button><span class="cam"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></div>
-  <h2>${esc(nm||'Add your name')}</h2>${P.goal?`<div class="meta">${esc(P.goal)}</div>`:''}</div>
-  <h4>Body</h4><div class="stats">${stat('Bodyweight',P.bw,'lb')}${stat('Height',P.height,'')}</div>
-  <h4>Best lifts</h4><div class="stats">${PRS.map(([k,l])=>stat(l,(P.prs||{})[k],'lb')).join('')}</div>
+  <h2>${esc(nm||'Add your name')}</h2></div>
+  <div class="stats" style="margin-top:8px">${stat('Height',P.height,'')}${stat('Weight',P.bw,'lb')}</div>
   <div class="acts" style="margin-top:16px"><button class="btn" data-act="editme">Edit profile</button></div>`;
   // groups
   h+=`<h4 style="margin-top:36px">Groups</h4>`;
@@ -275,12 +273,11 @@ $('#dw-del').addEventListener('click',async e=>{const b=e.currentTarget;if(!b.da
 $('#ds-del').addEventListener('click',async e=>{const b=e.currentTarget;if(!b.dataset.armed)return arm(b,true);const {error}=await sb.from('sessions').delete().eq('id',editS.id);if(error)return oops(error);S=S.filter(s=>s.id!==editS.id);renderAll();$('#ds').close();toast('Lift deleted')});
 
 // ---------- profile ----------
-$('#prf').innerHTML=PRS.map(([k,l])=>`<label>${l}<input class="f" name="pr_${k}" inputmode="decimal" maxlength="6"></label>`).join('');
-function openM(){const f=$('#fm');f.name.value=P.name||'';f.bw.value=P.bw||'';f.height.value=P.height||'';f.goal.value=P.goal||'';for(const [k] of PRS)f['pr_'+k].value=(P.prs||{})[k]||'';$('#dm').showModal()}
+function openM(){const f=$('#fm');f.name.value=P.name||'';f.bw.value=P.bw||'';f.height.value=P.height||'';$('#dm').showModal()}
 async function saveMe(patch){const {data,error}=await sb.from('profiles').update({...patch,updated_at:new Date().toISOString()}).eq('id',me.id).select().single();if(error){oops(error);return false}P=data;const m=M.find(x=>x.user_id===me.id);if(m)m.profile=data;renderMe();return true}
 $('#fm').addEventListener('submit',async e=>{
-  if(e.submitter?.value!=='save')return;e.preventDefault();const f=e.target;const prs={};for(const [k] of PRS)prs[k]=f['pr_'+k].value.trim();
-  if(await saveMe({name:f.name.value.trim(),bw:f.bw.value.trim(),height:f.height.value.trim(),goal:f.goal.value.trim(),prs})){$('#dm').close();toast('Profile saved')}
+  if(e.submitter?.value!=='save')return;e.preventDefault();const f=e.target;
+  if(await saveMe({name:f.name.value.trim(),bw:f.bw.value.trim(),height:f.height.value.trim()})){$('#dm').close();toast('Profile saved')}
 });
 $('#photo').addEventListener('change',async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
