@@ -1,0 +1,363 @@
+'use strict';
+{
+const TYPES=['Full body lift','Conditioning','Strength','Hypertrophy','Power','Mobility','Deload'];
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DEF_DAYS={'Full body lift':['Mon','Wed','Fri'],'Conditioning':['Tue','Thu','Sat']};
+const FULL={Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'};
+const MUSCLES=['Chest','Back','Shoulders','Arms','Legs','Glutes','Core','Full body'];
+const INTS=['Light','Moderate','Hard','Max effort'];
+const PRS=[['bench','Bench'],['squat','Squat'],['deadlift','Deadlift'],['ohp','Overhead press']];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const tap=()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}};
+
+let sb=null,me=null,P={},G=[],gid=null,M=[],W=[],S=[],L=[],canWrite=false,view='home',chan=null,loaded=false;
+const filt={day:null,type:null,muscle:new Set(),int:null,q:''};
+let editW=null,editS=null,selLoc=null;
+
+// ---------- helpers ----------
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const pdate=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const dayOf=s=>DAYS[(pdate(s).getDay()+6)%7];
+const ftime=t=>{if(!t)return '';let [h,m]=t.split(':').map(Number);const ap=h>=12?'PM':'AM';h=h%12||12;return h+(m?':'+pad(m):'')+' '+ap};
+const rel=s=>{const t=today();if(s===t)return 'Today';const diff=Math.round((pdate(s)-pdate(t))/864e5);if(diff===1)return 'Tomorrow';return pdate(s).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})};
+const maps=a=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a);
+const wById=id=>W.find(w=>w.id===id);
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2400)};
+const upcoming=()=>S.filter(s=>s.date>=today()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+const tagLine=w=>[(w.days||[]).join('/'),w.type,w.intensity,...(w.muscles||[])].filter(Boolean).map(esc).join(' · ');
+const addrOf=s=>s.address||(L.find(l=>l.name===s.location)||{}).address||'';
+const created=w=>Date.parse(w.created_at)||0;
+const group=()=>G.find(g=>g.id===gid);
+const okPhoto=p=>typeof p==='string'&&p.startsWith('data:image/jpeg;base64,')?p:'';
+const avatar=(p,size)=>{const ph=okPhoto(p?.photo);return `<span class="av" style="width:${size}px;height:${size}px;font-size:${size*.42}px">${ph?`<img alt="" src="${ph}">`:esc(((p?.name||p?.email||'?').trim()[0]||'?').toUpperCase())}</span>`};
+function countdown(s){if(!s)return '';const [y,m,d]=s.date.split('-').map(Number),[h,mi]=s.time.split(':').map(Number);const ms=new Date(y,m-1,d,h,mi)-new Date();
+  if(ms<=0&&ms>-2*36e5)return 'Happening now';if(ms<=0)return '';const mins=Math.round(ms/6e4);if(mins<60)return `Starts in ${mins} min`;if(mins<24*60)return `Starts in ${Math.floor(mins/60)}h ${mins%60}m`;const days=Math.round(ms/864e5);return `In ${days} day${days>1?'s':''}`}
+function oops(err,fallback){console.error(err);const m=String(err?.message||'');toast(/row-level security|permission/i.test(m)?'Only a group leader can change this':m&&m.length<80?m:(fallback||'Something went wrong. Try again.'))}
+
+// ---------- workout text parser ----------
+function parse(text){
+  const out={title:'',warm:[],blocks:[],extra:[]};let last=null,cur=null;
+  const split=t=>{const i=t.lastIndexOf(' - ');return i>0?{name:t.slice(0,i).trim(),rx:t.slice(i+3).trim()}:{name:t,rx:''}};
+  for(const raw of String(text||'').split('\n')){
+    const t=raw.trim();if(!t)continue;let m;
+    if(m=t.match(/^[-–•*]\s*(.+)$/)){last=split(m[1]);out.warm.push(last)}
+    else if(m=t.match(/^(\d+)\s*[).:]+\s*\.?\s*(.+)$/)){last={l:'A',...split(m[2])};cur={n:m[1],items:[last]};out.blocks.push(cur)}
+    else if(cur&&(m=t.match(/^([A-Za-z])\s*[).:]+\s*\.?\s*(.+)$/))){last={l:m[1].toUpperCase(),...split(m[2])};cur.items.push(last)}
+    else if(!out.title&&!out.warm.length&&!out.blocks.length)out.title=t;
+    else if(last){const j=(last.rx?last.name+' - '+last.rx:last.name)+' '+t;Object.assign(last,split(j.replace(/\s+/g,' ')))}
+    else out.extra.push(t);
+  }
+  return out;
+}
+function fmt(w){
+  const p=parse(w.exercises);let h='';
+  if(p.extra.length)h+=`<p class="meta">${p.extra.map(esc).join('<br>')}</p>`;
+  if(p.warm.length)h+=`<h4>Warm-up</h4><ul class="wu">${p.warm.map(x=>`<li><span>${esc(x.name)}</span><b>${esc(x.rx)}</b></li>`).join('')}</ul>`;
+  if(p.blocks.length)h+=`<h4>Workout</h4><div class="blks">`+p.blocks.map(b=>`<div class="blk"><div class="num">${esc(b.n)}</div><div>${b.items.length>1?`<div class="ss">${b.items.length===2?'Superset':'Circuit'}</div>`:''}${b.items.map(x=>`<div class="ex"><span>${b.items.length>1?`<span class="l">${esc(x.l)}</span>`:''}<span class="n">${esc(x.name)}</span></span><span class="rx">${esc(x.rx)}</span></div>`).join('')}</div></div>`).join('')+'</div>';
+  if(!p.warm.length&&!p.blocks.length&&w.exercises)h=`<p class="raw">${esc(w.exercises)}</p>`;
+  return h;
+}
+function groupText(s){const w=wById(s.workout_id);let t=`${rel(s.date)} ${ftime(s.time)} @ ${s.location}`;if(s.note)t+=`\n${s.note}`;if(w)t+=`\n\n${w.exercises||w.title}`;return t}
+
+const PIN='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+const CLK='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const CHEV='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>';
+
+// ---------- render ----------
+function noGroup(){return `<div class="empty" style="margin-top:30px"><b>Join your crew</b>Create a group and invite your friends, or join one with an invite code.<div class="acts" style="margin-top:18px"><button class="btn pri" data-act="newgroup">Create a group</button><button class="btn" data-act="joingroup">Join with a code</button></div></div>`}
+function renderHome(){
+  const el=$('#v-home');if(!loaded)return;
+  if(!gid){el.innerHTML=noGroup();return}
+  const up=upcoming(),n=up[0];
+  if(!n){el.innerHTML=`<div class="eyebrow" style="margin-top:4px">${esc(group()?.name||'')}</div><div class="empty" style="margin-top:20px"><b>Rest day</b>${canWrite?'Tap + to post the next lift.':'No lift on the calendar yet. Check back soon.'}</div>`;return}
+  const w=wById(n.workout_id),addr=addrOf(n);
+  const locPill=addr?`<a class="pill" href="${maps(addr)}" target="_blank" rel="noopener">${PIN}<span>${esc(n.location)}</span></a>`:`<span class="pill">${PIN}<span>${esc(n.location)}</span></span>`;
+  let h=`<div class="pills">${locPill}<button class="pill" ${canWrite?`data-es="${esc(n.id)}"`:'tabindex="-1" style="cursor:default"'}>${CLK}<span>${esc(rel(n.date))} · ${esc(ftime(n.time))}</span></button></div>`;
+  const cd=countdown(n);
+  h+=`<div class="eyebrow" id="cd">${cd?`<span class="live"></span><span>${esc(cd)}</span>`:''}</div>`;
+  h+=w?`<h1 class="day">${esc(w.title)}</h1>${fmt(w)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<h1 class="day">Workout TBA</h1><p class="meta" style="margin-top:10px">The workout hasn't been posted yet.</p>`;
+  if(n.note)h+=`<p class="note">${esc(n.note)}</p>`;
+  h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button><button class="btn sm w" data-es="${esc(n.id)}">Edit lift</button></div>`;
+  const rest=up.slice(1,6);
+  if(rest.length)h+=`<h2 class="sec">Coming up</h2>`+rest.map(s=>{const x=wById(s.workout_id);return `<div class="card up"><div><h3>${esc(x?x.title:'Workout TBA')}</h3><div class="meta" style="margin-top:4px">${esc(rel(s.date))} · ${esc(ftime(s.time))} · ${esc(s.location)}</div></div><button class="btn sm w" data-es="${esc(s.id)}">Edit</button></div>`}).join('');
+  el.innerHTML=h;
+}
+setInterval(()=>{const c=$('#cd');if(!c||view!=='home')return;const t=countdown(upcoming()[0]);c.innerHTML=t?`<span class="live"></span><span>${esc(t)}</span>`:''},30000);
+
+function chips(){
+  $('#f-day').innerHTML='<span class="lab">Day</span>'+DAYS.map(t=>`<button class="chip" data-fd="${t}" aria-pressed="${filt.day===t}">${t}</button>`).join('');
+  $('#f-type').innerHTML='<span class="lab">Type</span>'+TYPES.map(t=>`<button class="chip" data-ft="${t}" aria-pressed="${filt.type===t}">${t}</button>`).join('');
+  $('#f-muscle').innerHTML='<span class="lab">Muscle</span>'+MUSCLES.map(t=>`<button class="chip" data-fm="${t}" aria-pressed="${filt.muscle.has(t)}">${t}</button>`).join('');
+  $('#f-int').innerHTML='<span class="lab">Intensity</span>'+INTS.map(t=>`<button class="chip" data-fi="${t}" aria-pressed="${filt.int===t}">${t}</button>`).join('');
+}
+function renderWorkouts(){
+  chips();const el=$('#wlist');if(!loaded){el.innerHTML='<div class="sk" style="height:76px;margin-bottom:10px"></div><div class="sk" style="height:76px"></div>';return}
+  if(!gid){el.innerHTML=noGroup();return}
+  const q=filt.q.toLowerCase().trim();
+  const list=W.filter(w=>(!filt.day||(w.days||[]).includes(filt.day))&&(!filt.type||w.type===filt.type)&&(!filt.int||w.intensity===filt.int)&&[...filt.muscle].every(m=>(w.muscles||[]).includes(m))&&(!q||(w.title+' '+(w.exercises||'')+' '+(w.notes||'')).toLowerCase().includes(q))).sort((a,b)=>created(b)-created(a));
+  const any=filt.day||filt.type||filt.int||filt.muscle.size||q;
+  el.innerHTML=`<div class="row meta" style="margin-bottom:10px;justify-content:space-between">${list.length} of ${W.length} workouts${any?'<button class="btn ghost sm" data-clear style="height:30px">Clear filters</button>':''}</div>`+
+  (list.length?list.map(w=>`<details class="card"><summary><div><h3>${esc(w.title)}</h3><div class="meta" style="margin-top:4px">${tagLine(w)}</div></div>${CHEV}</summary><div class="body">${fmt(w)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}
+    <div class="row w" style="margin-top:14px"><button class="btn pri sm" data-ns="${esc(w.id)}">Schedule this</button><button class="btn sm" data-ew="${esc(w.id)}">Edit</button></div></div></details>`).join('')
+  :`<div class="empty"><b>${W.length?'No matches':'No workouts yet'}</b>${W.length?'Try a different filter.':canWrite?'Tap + to add the first one.':''}</div>`);
+}
+
+let armed=null;
+function renderMe(){
+  const el=$('#v-me');if(!loaded)return;
+  const nm=P.name||'';const ph=okPhoto(P.photo);
+  const stat=(l,v,u)=>`<div class="stat"><small>${l}</small><b>${v?esc(v)+(u?`<em>${u}</em>`:''):'<span style="color:var(--dim)">–</span>'}</b></div>`;
+  let h=`<div class="prof"><div class="avwrap"><button class="ava" id="ava" aria-label="Change photo">${ph?`<img alt="Your photo" src="${ph}">`:`<i>${esc((nm.trim()[0]||'?').toUpperCase())}</i>`}</button><span class="cam"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></div>
+  <h2>${esc(nm||'Add your name')}</h2>${P.goal?`<div class="meta">${esc(P.goal)}</div>`:''}</div>
+  <h4>Body</h4><div class="stats">${stat('Bodyweight',P.bw,'lb')}${stat('Height',P.height,'')}</div>
+  <h4>Best lifts</h4><div class="stats">${PRS.map(([k,l])=>stat(l,(P.prs||{})[k],'lb')).join('')}</div>
+  <div class="acts" style="margin-top:16px"><button class="btn" data-act="editme">Edit profile</button></div>`;
+  // groups
+  h+=`<h4 style="margin-top:36px">Groups</h4>`;
+  if(G.length){
+    h+=`<div class="glist">`+G.map(g=>`<button class="grow" data-gsel="${esc(g.id)}" aria-pressed="${g.id===gid}"><span class="gname">${esc(g.name)}</span><span class="meta">${g.role==='leader'?'Leader':'Member'}</span><span class="radio"></span></button>`).join('')+`</div>`;
+    const g=group();
+    if(g){
+      const lead=g.role==='leader';
+      h+=`<div class="card gcard"><div class="up"><div><h3>${esc(g.name)}</h3><div class="meta">${M.length} member${M.length===1?'':'s'}</div></div><button class="btn pri sm" data-act="invite">Invite</button></div>
+      <div class="codebox"><span class="meta">Invite code</span><b>${esc(g.invite_code)}</b><button class="btn ghost sm" data-act="copycode">Copy link</button></div>
+      <div class="mlist">${M.map(m=>{const p=m.profile||{};const self=m.user_id===me.id;const key=m.user_id;
+        return `<div class="mrow">${avatar(p,40)}<div class="mtxt"><b>${esc(p.name||(self?'You':'New member'))}${self&&p.name?' <span class="meta">(you)</span>':''}</b><span class="meta">${m.role==='leader'?'Leader':'Member'}</span></div>
+        ${lead&&!self?`<div class="mact"><button class="btn ghost sm" data-role="${esc(key)}">${m.role==='leader'?'Make member':'Make leader'}</button><button class="btn ghost sm danger" data-kick="${esc(key)}">${armed===key?'Confirm':'Remove'}</button></div>`:''}</div>`}).join('')}</div>
+      <div class="row" style="margin-top:12px">${lead?`<button class="btn ghost sm" data-act="newcode">New invite code</button>`:''}<button class="btn ghost sm danger" data-act="leave">${armed==='leave'?'Tap again to leave':'Leave group'}</button></div></div>`;
+    }
+  }
+  h+=`<div class="two" style="margin-top:12px"><button class="btn" data-act="newgroup">+ Create group</button><button class="btn" data-act="joingroup">Join with code</button></div>
+  <div class="acts" style="margin-top:30px"><button class="btn ghost" data-act="signout">Sign out</button></div>
+  <p class="meta" style="font-size:12px;text-align:center;color:var(--dim)">${esc(me?.email||'')}</p>`;
+  el.innerHTML=h;
+}
+function renderAll(){renderHome();renderWorkouts();renderMe();document.body.classList.toggle('ro',!canWrite)}
+
+function show(v){view=v;for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.v===v);
+  for(const k of ['home','workouts','me']){const s=$('#v-'+k);if(k===v&&s.hidden){s.hidden=false;s.style.animation='none';s.offsetHeight;s.style.animation=''}else if(k!==v)s.hidden=true}
+  $('#fab').style.display=v==='me'?'none':'';window.scrollTo(0,0);store.set('ktb-tab',v)}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){tap();show(b.dataset.v)}});
+
+// ---------- data ----------
+async function loadGroups(){
+  const {data,error}=await sb.from('group_members').select('role, groups(id,name,invite_code)').eq('user_id',me.id);
+  if(error)throw error;
+  G=(data||[]).filter(r=>r.groups).map(r=>({...r.groups,role:r.role})).sort((a,b)=>a.name.localeCompare(b.name));
+}
+async function loadMembers(){
+  const {data,error}=await sb.from('group_members').select('user_id,role,joined_at').eq('group_id',gid);
+  if(error)throw error;
+  const ids=(data||[]).map(m=>m.user_id);
+  const {data:ps}=ids.length?await sb.from('profiles').select('id,name,photo,email').in('id',ids):{data:[]};
+  M=(data||[]).map(m=>({...m,profile:(ps||[]).find(p=>p.id===m.user_id)})).sort((a,b)=>(a.role===b.role?0:a.role==='leader'?-1:1)||a.joined_at.localeCompare(b.joined_at));
+}
+const loaders={
+  workouts:async()=>{const {data,error}=await sb.from('workouts').select('*').eq('group_id',gid);if(error)throw error;W=data||[]},
+  sessions:async()=>{const {data,error}=await sb.from('sessions').select('*').eq('group_id',gid).gte('date',ymd(new Date(Date.now()-14*864e5)));if(error)throw error;S=(data||[]).map(s=>({...s,time:String(s.time).slice(0,5)}))},
+  locations:async()=>{const {data,error}=await sb.from('locations').select('*').eq('group_id',gid).order('created_at');if(error)throw error;L=data||[]},
+  group_members:async()=>{await loadMembers();await loadGroups();const g=group();canWrite=g?.role==='leader'}
+};
+async function selectGroup(id){
+  gid=id;store.set('ktb-group',id);W=[];S=[];L=[];M=[];
+  if(chan){sb.removeChannel(chan);chan=null}
+  if(!gid){canWrite=false;loaded=true;renderAll();return}
+  canWrite=group()?.role==='leader';
+  try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations(),loadMembers()])}catch(e){oops(e,"Couldn't load the group")}
+  loaded=true;renderAll();
+  chan=sb.channel('g-'+gid);
+  for(const t of ['workouts','sessions','locations','group_members'])
+    chan.on('postgres_changes',{event:'*',schema:'public',table:t,filter:'group_id=eq.'+gid},async()=>{try{await loaders[t]();renderAll();if(t==='locations'&&$('#ds').open)drawLocs()}catch(e){}});
+  chan.subscribe();
+}
+async function boot(){
+  $('#auth').hidden=true;$('#app').hidden=false;$('#tabs').hidden=false;$('#fab').hidden=false;
+  let tab=store.get('ktb-tab')||'home';show(['home','workouts','me'].includes(tab)?tab:'home');
+  try{
+    const {data}=await sb.from('profiles').select('*').eq('id',me.id).maybeSingle();P=data||{};
+    const code=store.get('ktb-join');
+    if(code){store.set('ktb-join',null);try{const {data:g,error}=await sb.rpc('join_group',{code});if(error)throw error;store.set('ktb-group',g);toast('You joined the group')}catch(e){oops(e,"Couldn't join that group")}}
+    await loadGroups();
+  }catch(e){oops(e,"Couldn't load your account")}
+  const saved=store.get('ktb-group');
+  await selectGroup(G.find(g=>g.id===saved)?saved:G[0]?.id||null);
+  if(!P.name&&view!=='me'){show('me');setTimeout(()=>{toast('Add your name so the crew knows who you are');openM()},400)}
+}
+
+// ---------- auth ----------
+let signup=false;
+function showAuth(){
+  $('#app').hidden=true;$('#tabs').hidden=true;$('#fab').hidden=true;$('#auth').hidden=false;
+  if(store.get('ktb-join'))$('#au-sub').textContent="You've been invited to a crew. Sign in or create an account to join.";
+}
+$('#au-sw').addEventListener('click',()=>{signup=!signup;$('#au-h').textContent=signup?'Create account':'Sign in';$('#au-go').textContent=signup?'Create account':'Sign in';$('#au-sw').textContent=signup?'Have an account? Sign in':'New here? Create an account';$('#fa').password.autocomplete=signup?'new-password':'current-password';$('#au-msg').textContent=''});
+$('#fa').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,msg=$('#au-msg'),email=f.email.value.trim(),password=f.password.value;
+  $('#au-go').disabled=true;msg.textContent=signup?'Creating your account…':'Signing in…';
+  try{
+    if(signup){const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin}});if(error)throw error;
+      if(!data.session){msg.textContent='Check your email to confirm, then come back and sign in.';signup=true;$('#au-sw').click()}}
+    else{const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error}
+  }catch(err){msg.textContent=err.message||'That did not work. Try again.'}
+  $('#au-go').disabled=false;
+});
+
+// ---------- workout sheet ----------
+$('#fw').type.innerHTML=TYPES.map(t=>`<option>${t}</option>`).join('');
+$('#fw').intensity.innerHTML=INTS.map(t=>`<option>${t}</option>`).join('');
+let pickM=new Set(),pickD=new Set();
+const drawPicks=()=>$('#pm').innerHTML=MUSCLES.map(m=>`<button type="button" class="chip" data-pm="${m}" aria-pressed="${pickM.has(m)}">${m}</button>`).join('');
+const drawDays=()=>$('#pd').innerHTML=DAYS.map(m=>`<button type="button" class="chip" data-pd="${m}" aria-pressed="${pickD.has(m)}">${m}</button>`).join('');
+$('#pm').addEventListener('click',e=>{const b=e.target.closest('[data-pm]');if(!b)return;const m=b.dataset.pm;pickM.has(m)?pickM.delete(m):pickM.add(m);drawPicks()});
+$('#pd').addEventListener('click',e=>{const b=e.target.closest('[data-pd]');if(!b)return;const m=b.dataset.pd;pickD.has(m)?pickD.delete(m):pickD.add(m);drawDays()});
+$('#fw').type.addEventListener('change',e=>{const d=DEF_DAYS[e.target.value],cur=DAYS.filter(y=>pickD.has(y)).join();if(d&&(!pickD.size||Object.values(DEF_DAYS).some(x=>x.join()===cur))){pickD=new Set(d);drawDays()}});
+function openW(w){editW=w||null;const f=$('#fw');f.reset();$('#dw-h').textContent=w?'Edit workout':'New workout';
+  f.title.value=w?.title||'';f.type.value=w?.type||'Full body lift';f.intensity.value=w?.intensity||'Moderate';f.exercises.value=w?.exercises||'';f.notes.value=w?.notes||'';
+  pickM=new Set(w?.muscles||[]);drawPicks();pickD=new Set(w?w.days||[]:DEF_DAYS['Full body lift']);drawDays();
+  $('#dw-del').hidden=!w;arm($('#dw-del'),false);$('#dw').showModal()}
+$('#fw').addEventListener('submit',async e=>{
+  if(e.submitter?.value!=='save')return;e.preventDefault();const f=e.target;
+  const ex=f.exercises.value.trim();if(!ex)return toast('Paste the workout first');
+  const row={group_id:gid,title:f.title.value.trim()||parse(ex).title||'Untitled workout',type:f.type.value,intensity:f.intensity.value,muscles:[...pickM],days:DAYS.filter(d=>pickD.has(d)),exercises:ex,notes:f.notes.value.trim(),updated_at:new Date().toISOString()};
+  try{const q=editW?sb.from('workouts').update(row).eq('id',editW.id):sb.from('workouts').insert(row);
+    const {data,error}=await q.select().single();if(error)throw error;
+    W=[...W.filter(w=>w.id!==data.id),data];renderAll();$('#dw').close();toast('Workout saved');
+    if(!editW)setTimeout(()=>openS(null,data.id),250)}catch(err){oops(err)}
+});
+
+// ---------- lift sheet + locations ----------
+function drawLocs(){
+  const names=L.map(l=>l.name);if(selLoc&&!names.includes(selLoc))names.unshift(selLoc);
+  $('#lp').innerHTML=names.map(n=>{const l=L.find(x=>x.name===n);return `<button type="button" class="chip" data-loc="${esc(n)}" aria-pressed="${n===selLoc}">${esc(n)}${l?`<span class="rm" data-rmloc="${esc(l.id)}" aria-label="Remove">✕</span>`:''}</button>`}).join('')+`<button type="button" class="chip" id="addloc">+ New</button>`;
+}
+function fillWorkouts(){const f=$('#fs'),cur=f.workout.value,dy=f.date.value?dayOf(f.date.value):null;
+  const all=[...W].sort((a,b)=>created(b)-created(a)),fit=all.filter(w=>(w.days||[]).includes(dy)),rest=all.filter(w=>!fit.includes(w));
+  const o=w=>`<option value="${esc(w.id)}">${esc(w.title)}${w.type?' · '+esc(w.type):''}</option>`;
+  f.workout.innerHTML='<option value="">Workout TBA</option>'+(fit.length?`<optgroup label="${esc(FULL[dy])} workouts">${fit.map(o).join('')}</optgroup><optgroup label="Other workouts">${rest.map(o).join('')}</optgroup>`:all.map(o).join(''));
+  if(cur)f.workout.value=cur}
+$('#fs').date.addEventListener('change',fillWorkouts);
+function openS(s,wid){editS=s||null;const f=$('#fs');f.reset();$('#ds-h').textContent=s?'Edit lift':'Set the lift';
+  const last=[...S].sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)))[0];
+  let date=s?.date||today();const ww=!s&&wid&&wById(wid);
+  if(ww&&(ww.days||[]).length){for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);if(ww.days.includes(dayOf(ymd(d)))){date=ymd(d);break}}}
+  f.date.value=date;fillWorkouts();
+  f.time.value=s?.time||last?.time||'17:30';f.workout.value=s?.workout_id||wid||'';f.note.value=s?.note||'';
+  selLoc=s?.location||last?.location||L[0]?.name||null;$('#nl').hidden=true;$('#lp').classList.remove('managing');$('#mng').textContent='Edit';drawLocs();
+  $('#ds-del').hidden=!s;arm($('#ds-del'),false);$('#ds').showModal()}
+$('#lp').addEventListener('click',async e=>{
+  const rm=e.target.closest('[data-rmloc]');
+  if(rm&&$('#lp').classList.contains('managing')){e.preventDefault();const {error}=await sb.from('locations').delete().eq('id',rm.dataset.rmloc);if(error)return oops(error);L=L.filter(l=>l.id!==rm.dataset.rmloc);drawLocs();toast('Location removed');return}
+  if(e.target.closest('#addloc')){$('#nl').hidden=false;$('#nl-name').focus();return}
+  const b=e.target.closest('[data-loc]');if(b){tap();selLoc=b.dataset.loc;drawLocs()}
+});
+$('#mng').addEventListener('click',()=>{const on=$('#lp').classList.toggle('managing');$('#mng').textContent=on?'Done':'Edit'});
+$('#nl-x').addEventListener('click',()=>{$('#nl').hidden=true;$('#nl-name').value='';$('#nl-addr').value=''});
+$('#nl-add').addEventListener('click',async()=>{
+  const name=$('#nl-name').value.trim(),address=$('#nl-addr').value.trim();if(!name)return $('#nl-name').focus();
+  const ex=L.find(l=>l.name.toLowerCase()===name.toLowerCase());
+  if(!ex){const {data,error}=await sb.from('locations').insert({group_id:gid,name,address}).select().single();if(error)return oops(error);L=[...L,data]}
+  selLoc=ex?ex.name:name;$('#nl').hidden=true;$('#nl-name').value='';$('#nl-addr').value='';drawLocs();toast('Location added');
+});
+$('#fs').addEventListener('submit',async e=>{
+  if(e.submitter?.value!=='save')return;e.preventDefault();const f=e.target;
+  if(!selLoc)return toast('Pick a location');
+  const row={group_id:gid,date:f.date.value,time:f.time.value,location:selLoc,address:(L.find(l=>l.name===selLoc)||{}).address||'',workout_id:f.workout.value||null,note:f.note.value.trim(),updated_at:new Date().toISOString()};
+  if(!row.date||!row.time)return;
+  try{const q=editS?sb.from('sessions').update(row).eq('id',editS.id):sb.from('sessions').insert(row);
+    const {data,error}=await q.select().single();if(error)throw error;
+    S=[...S.filter(s=>s.id!==data.id),{...data,time:String(data.time).slice(0,5)}];renderAll();$('#ds').close();toast('Lift saved');show('home')}catch(err){oops(err)}
+});
+
+function arm(b,on){b.dataset.armed=on?'1':'';b.textContent=on?'Tap again to delete':'Delete'}
+$('#dw-del').addEventListener('click',async e=>{const b=e.currentTarget;if(!b.dataset.armed)return arm(b,true);const {error}=await sb.from('workouts').delete().eq('id',editW.id);if(error)return oops(error);W=W.filter(w=>w.id!==editW.id);renderAll();$('#dw').close();toast('Workout deleted')});
+$('#ds-del').addEventListener('click',async e=>{const b=e.currentTarget;if(!b.dataset.armed)return arm(b,true);const {error}=await sb.from('sessions').delete().eq('id',editS.id);if(error)return oops(error);S=S.filter(s=>s.id!==editS.id);renderAll();$('#ds').close();toast('Lift deleted')});
+
+// ---------- profile ----------
+$('#prf').innerHTML=PRS.map(([k,l])=>`<label>${l}<input class="f" name="pr_${k}" inputmode="decimal" maxlength="6"></label>`).join('');
+function openM(){const f=$('#fm');f.name.value=P.name||'';f.bw.value=P.bw||'';f.height.value=P.height||'';f.goal.value=P.goal||'';for(const [k] of PRS)f['pr_'+k].value=(P.prs||{})[k]||'';$('#dm').showModal()}
+async function saveMe(patch){const {data,error}=await sb.from('profiles').update({...patch,updated_at:new Date().toISOString()}).eq('id',me.id).select().single();if(error){oops(error);return false}P=data;const m=M.find(x=>x.user_id===me.id);if(m)m.profile=data;renderMe();return true}
+$('#fm').addEventListener('submit',async e=>{
+  if(e.submitter?.value!=='save')return;e.preventDefault();const f=e.target;const prs={};for(const [k] of PRS)prs[k]=f['pr_'+k].value.trim();
+  if(await saveMe({name:f.name.value.trim(),bw:f.bw.value.trim(),height:f.height.value.trim(),goal:f.goal.value.trim(),prs})){$('#dm').close();toast('Profile saved')}
+});
+$('#photo').addEventListener('change',async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{const bmp=await createImageBitmap(file);const s=Math.min(bmp.width,bmp.height),c=document.createElement('canvas');c.width=c.height=320;
+    c.getContext('2d').drawImage(bmp,(bmp.width-s)/2,(bmp.height-s)/2,s,s,0,0,320,320);
+    if(await saveMe({photo:c.toDataURL('image/jpeg',.82)}))toast('Photo saved')}catch(err){toast("Couldn't read that photo")}
+});
+
+// ---------- groups ----------
+const inviteLink=()=>location.origin+'/?join='+encodeURIComponent(group()?.invite_code||'');
+$('#fg').addEventListener('submit',async e=>{
+  if(e.submitter?.value!=='save')return;e.preventDefault();const name=e.target.name.value.trim();if(!name)return;
+  const {data,error}=await sb.rpc('create_group',{group_name:name});if(error)return oops(error);
+  await loadGroups();$('#dg').close();await selectGroup(data);toast('Group created. Invite your crew!');
+});
+$('#fj').addEventListener('submit',async e=>{
+  if(e.submitter?.value!=='save')return;e.preventDefault();const code=e.target.code.value.trim();if(!code)return;
+  const {data,error}=await sb.rpc('join_group',{code});if(error)return oops(error);
+  await loadGroups();$('#dj').close();await selectGroup(data);toast('You joined '+(group()?.name||'the group'));
+});
+async function invite(){
+  const g=group();if(!g)return;const url=inviteLink();
+  try{if(navigator.share){await navigator.share({title:'Join '+g.name+' on KTB Lift',text:`Join ${g.name} on KTB Lift. Invite code: ${g.invite_code}`,url});return}}catch(e){if(e.name==='AbortError')return}
+  copyLink();
+}
+async function copyLink(){try{await navigator.clipboard.writeText(inviteLink());toast('Invite link copied')}catch(e){toast('Code: '+(group()?.invite_code||''))}}
+
+// ---------- clicks ----------
+for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d)d.close()});
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(t.id==='ava')return $('#photo').click();
+  if(d.act){const a=d.act;
+    if(a==='editme')return openM();
+    if(a==='newgroup'){$('#fg').reset();return $('#dg').showModal()}
+    if(a==='joingroup'){$('#fj').reset();return $('#dj').showModal()}
+    if(a==='invite')return invite();
+    if(a==='copycode')return copyLink();
+    if(a==='newcode'){const {error}=await sb.rpc('reset_invite',{g:gid});if(error)return oops(error);await loadGroups();renderMe();return toast('New code made. Old links no longer work')}
+    if(a==='leave'){if(armed!=='leave'){armed='leave';return renderMe()}armed=null;
+      const leaders=M.filter(m=>m.role==='leader');if(group()?.role==='leader'&&leaders.length===1&&M.length>1)return toast('Make someone else a leader first'),renderMe();
+      const {error}=await sb.from('group_members').delete().eq('group_id',gid).eq('user_id',me.id);if(error)return oops(error);
+      await loadGroups();await selectGroup(G[0]?.id||null);return toast('You left the group')}
+    if(a==='signout'){if(chan)sb.removeChannel(chan);await sb.auth.signOut();location.reload();return}
+    return;
+  }
+  if(d.gsel){tap();armed=null;loaded=false;renderMe();await selectGroup(d.gsel);return}
+  if(d.role){const m=M.find(x=>x.user_id===d.role);const {error}=await sb.from('group_members').update({role:m.role==='leader'?'member':'leader'}).eq('group_id',gid).eq('user_id',d.role);if(error)return oops(error);await loadMembers();renderMe();return}
+  if(d.kick){if(armed!==d.kick){armed=d.kick;return renderMe()}armed=null;const {error}=await sb.from('group_members').delete().eq('group_id',gid).eq('user_id',d.kick);if(error)return oops(error);await loadMembers();renderMe();return toast('Removed from the group')}
+  if(d.fd!==undefined){tap();filt.day=filt.day===d.fd?null:d.fd;renderWorkouts()}
+  else if(d.ft!==undefined){tap();filt.type=filt.type===d.ft?null:d.ft;renderWorkouts()}
+  else if(d.fm!==undefined){tap();filt.muscle.has(d.fm)?filt.muscle.delete(d.fm):filt.muscle.add(d.fm);renderWorkouts()}
+  else if(d.fi!==undefined){tap();filt.int=filt.int===d.fi?null:d.fi;renderWorkouts()}
+  else if(d.clear!==undefined){filt.day=null;filt.type=null;filt.int=null;filt.muscle.clear();filt.q='';$('#q').value='';renderWorkouts()}
+  else if(d.ew){e.preventDefault();openW(wById(d.ew))}
+  else if(d.es){openS(S.find(s=>s.id===d.es))}
+  else if(d.ns!==undefined){e.preventDefault();openS(null,d.ns)}
+  else if(d.copy){const s=S.find(x=>x.id===d.copy);try{await navigator.clipboard.writeText(groupText(s));toast('Copied for the group chat')}catch(err){toast('Copy was blocked on this device')}}
+});
+$('#fab').addEventListener('click',()=>{if(!gid)return toast('Create or join a group first');tap();openW()});
+$('#q').addEventListener('input',e=>{filt.q=e.target.value;renderWorkouts()});
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&gid&&me){try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations()]);renderAll()}catch(e){}}});
+
+// ---------- start ----------
+const params=new URLSearchParams(location.search);
+if(params.get('join')){store.set('ktb-join',params.get('join').toUpperCase());history.replaceState(null,'','/')}
+const cfg=window.KTB_CONFIG||{};
+if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY||!window.supabase){$('#setup').hidden=false}
+else{
+  sb=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  let booted=false;
+  sb.auth.onAuthStateChange((ev,session)=>{
+    if(session?.user&&!booted){booted=true;me=session.user;setTimeout(boot,0)}
+    else if(!session&&ev!=='INITIAL_SESSION_PENDING'){if(booted)location.reload();else showAuth()}
+  });
+}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{});
+}
