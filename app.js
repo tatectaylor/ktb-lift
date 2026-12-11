@@ -158,6 +158,7 @@ B). Row - 3x10">${esc(tbaText)}</textarea><div class="two"><button class="btn" d
   h+=w&&!tbaOpen?`${fmt(w,1)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:(!canWrite&&!n?`<div class="empty" style="margin-top:20px"><b>Nothing set</b>No lift on this day yet.</div>`:tba);
   if(n?.note)h+=`<p class="note">${esc(n.note)}</p>`;
   if(n)h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button><button class="btn sm" data-es="${esc(n.id)}">Edit lift</button>${w&&canWrite&&!tbaOpen?`<button class="btn sm" data-act="tba">Change workout</button>`:''}</div>`;
+  if(canWrite)h+=`<button class="btn pri savelift" data-act="savelift">${n?'Save lift':'Save lift for this day'}</button>`;
   el.innerHTML=h;
 }
 setInterval(()=>{const c=$('#cd');if(!c||view!=='home')return;if(today()!==rt){if(hd===rt)hd=today();rt=today();return renderHome()}const t=countdown(dayS());c.innerHTML=t?`<span class="live"></span><span>${esc(t)}</span>`:''},30000);
@@ -399,6 +400,8 @@ document.addEventListener('click',async e=>{
   if(d.act){const a=d.act;
     if(a==='editme')return openM();
     if(a==='addworkout')return openW(null,d.attach);
+    if(a==='savelift'){tap();const txt=$('#tba-t')?.value.trim();if(tbaOpen&&txt)return quickPost(txt);
+      try{await ensureS({});tbaOpen=false;tbaPick=false;renderAll();const d=pdate(hd).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});toast('Lift saved for '+d)}catch(err){oops(err)}return}
     if(a==='dprev')return goDay(shift(hd,-1),-1);
     if(a==='dnext')return goDay(shift(hd,1),1);
     if(a==='dtoday')return goDay(today(),today()<hd?-1:1);
