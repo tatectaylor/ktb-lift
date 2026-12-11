@@ -14,26 +14,6 @@ const tap=()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}};
 let sb=null,me=null,P={},G=[],gid=null,M=[],W=[],S=[],L=[],canWrite=false,view='home',chan=null,loaded=false;
 const filt={day:null,type:null,muscle:new Set(),int:null,q:''};
 let editW=null,editS=null,selLoc=null;
-// ---------- callouts (soft / late) ----------
-let CO=[],coReady=true;const coCool={};
-const CO_LINES={
-  soft:['{to} is soft. Sources confirm.','{to} asked if the warm-up counts as a workout.','Breaking: {to} racked it two reps early.','{to} just called 135 "pretty heavy."','{to} stretches more than {to} lifts.','{to} has a favorite foam roller.','{to} skipped legs and thinks nobody noticed.','{to} grunts on the warm-up set.','{to} needs a spotter for the bar.','Soft alert: {to} said "I\'m kinda sore today."'],
-  late:['{to} is late. Again.','{to} is on "5 minutes away" time.','{to} is still looking for shoes.','Someone check on {to}. Probably still in bed.','{to} thinks the start time is a suggestion.','{to} is stuck at a green light.','{to} hit snooze and chose violence.','{to} is warming up in the car apparently.','{to} said "omw." Narrator: they were not omw.','Clock says lift time. {to} says nap time.']};
-const nameOf=id=>(M.find(m=>m.user_id===id)?.profile?.name)||'Someone';
-const ago=t=>{const m=Math.round((Date.now()-Date.parse(t))/6e4);if(m<1)return 'now';if(m<60)return m+'m';if(m<1440)return Math.round(m/60)+'h';return Math.round(m/1440)+'d'};
-const coSeenKey=()=>'ktb-co-seen-'+gid;
-function coUnseen(){const seen=store.get(coSeenKey())||'';return CO.filter(c=>c.to_id===me?.id&&c.created_at>seen)}
-function coBadge(){const b=document.querySelector('.tabs [data-v=me]');if(b)b.classList.toggle('dot',coUnseen().length>0&&view!=='me')}
-function coBanner(c){const k=c.kind;const el=$('#coban');el.innerHTML=`<b>${k==='soft'?'SOFT':'LATE'}</b><span>${esc(c.line||'')}</span><small>${esc(nameOf(c.from_id))} called it · tap to close</small>`;el.dataset.k=k;el.hidden=false;el.classList.remove('on');void el.offsetWidth;el.classList.add('on');clearTimeout(coBanner.t);coBanner.t=setTimeout(()=>el.hidden=true,6500);navigator.vibrate?.(k==='soft'?[60,40,60]:[200])}
-async function sendCO(to,kind){if(!coReady)return toast('Callouts need one more setup step');const key=to+kind;if(coCool[key]&&Date.now()-coCool[key]<15000)return toast('Easy. Give it a sec.');coCool[key]=Date.now();
-  const lines=CO_LINES[kind],line=lines[Math.floor(Math.random()*lines.length)].replaceAll('{to}',nameOf(to));tap();
-  const {data,error}=await sb.from('callouts').insert({group_id:gid,to_id:to,kind,line}).select().single();if(error)return oops(error);
-  CO=[data,...CO.filter(c=>c.id!==data.id)];renderMe();toast('Sent: '+line)}
-function coFeed(){
-  if(!coReady)return `<div class="cofeed"><h4>Callouts</h4><p class="meta" style="font-size:13px">Run <b>003_callouts.sql</b> in the Supabase SQL Editor to turn on callouts.</p></div>`;
-  const tally=k=>{const n={};for(const c of CO)if(c.kind===k)n[c.to_id]=(n[c.to_id]||0)+1;const top=Object.entries(n).sort((a,b)=>b[1]-a[1])[0];return top?`<div class="cotal"><small>${k==='soft'?'Softest':'Always late'}</small><b>${esc(nameOf(top[0]))}</b><em>×${top[1]}</em></div>`:''};
-  const t=tally('soft')+tally('late');
-  return `<div class="cofeed"><h4>Callouts</h4>${t?`<div class="two">${t}</div>`:''}${CO.length?`<div class="colist">${CO.slice(0,8).map(c=>`<div class="coitem"><span class="cok">${c.kind==='soft'?'SOFT':'LATE'}</span><span class="col">${esc(c.line)}<small>${esc(nameOf(c.from_id))} · ${ago(c.created_at)}</small></span></div>`).join('')}</div>`:`<p class="meta" style="font-size:13px;margin:6px 0 0">Nobody's been called out yet. Tap Soft or Late next to someone above.</p>`}</div>`}
 
 // ---------- helpers ----------
 const pad=n=>String(n).padStart(2,'0');
@@ -221,8 +201,7 @@ function renderMe(){
       <div class="codebox"><span class="meta">Invite code</span><b>${esc(g.invite_code)}</b><button class="btn ghost sm" data-act="copycode">Copy link</button></div>
       <div class="mlist">${M.map(m=>{const p=m.profile||{};const self=m.user_id===me.id;const key=m.user_id;
         return `<div class="mrow">${avatar(p,40)}<div class="mtxt"><b>${esc(p.name||(self?'You':'New member'))}${self&&p.name?' <span class="meta">(you)</span>':''}</b><span class="meta">${m.role==='leader'?'Leader':'Member'}</span></div>
-        ${!self&&coReady?`<div class="mact co"><button class="btn sm" data-co="${esc(key)}" data-k="soft">Soft</button><button class="btn sm" data-co="${esc(key)}" data-k="late">Late</button></div>`:''}${lead&&!self?`<div class="mact"><button class="btn ghost sm" data-role="${esc(key)}">${m.role==='leader'?'Make member':'Make leader'}</button><button class="btn ghost sm danger" data-kick="${esc(key)}">${armed===key?'Confirm':'Remove'}</button></div>`:''}</div>`}).join('')}</div>
-      ${coFeed()}
+        ${lead&&!self?`<div class="mact"><button class="btn ghost sm" data-role="${esc(key)}">${m.role==='leader'?'Make member':'Make leader'}</button><button class="btn ghost sm danger" data-kick="${esc(key)}">${armed===key?'Confirm':'Remove'}</button></div>`:''}</div>`}).join('')}</div>
       <div class="row" style="margin-top:12px">${lead?`<button class="btn ghost sm" data-act="newcode">New invite code</button>`:''}<button class="btn ghost sm danger" data-act="leave">${armed==='leave'?'Tap again to leave':'Leave group'}</button></div></div>`;
     }
   }
@@ -232,7 +211,7 @@ function renderMe(){
 }
 function renderAll(){renderHome();renderWorkouts();renderMe();document.body.classList.toggle('ro',!canWrite&&!!gid)}
 
-function show(v){view=v;if(v==='me'&&CO.length&&gid){const mine=CO.find(c=>c.to_id===me?.id);if(mine)store.set(coSeenKey(),mine.created_at)}setTimeout(coBadge,0);for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.v===v);
+function show(v){view=v;for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.v===v);
   for(const k of ['home','workouts','me']){const s=$('#v-'+k);if(k===v&&s.hidden){s.hidden=false;s.style.animation='none';s.offsetHeight;s.style.animation=''}else if(k!==v)s.hidden=true}
   $('#fab').style.display=v==='me'?'none':'';window.scrollTo(0,0);store.set('ktb-tab',v)}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){tap();show(b.dataset.v)}});
@@ -254,23 +233,19 @@ const loaders={
   workouts:async()=>{const {data,error}=await sb.from('workouts').select('*').eq('group_id',gid);if(error)throw error;W=data||[]},
   sessions:async()=>{const {data,error}=await sb.from('sessions').select('*').eq('group_id',gid).gte('date',ymd(new Date(Date.now()-60*864e5)));if(error)throw error;S=(data||[]).map(s=>({...s,time:String(s.time).slice(0,5)}))},
   locations:async()=>{const {data,error}=await sb.from('locations').select('*').eq('group_id',gid).order('created_at');if(error)throw error;L=data||[]},
-  callouts:async()=>{const {data,error}=await sb.from('callouts').select('*').eq('group_id',gid).order('created_at',{ascending:false}).limit(40);if(error){if(/callouts|42P01|PGRST20/i.test(error.message+error.code)){coReady=false;CO=[];return}throw error}coReady=true;CO=data||[]},
   group_members:async()=>{await loadMembers();await loadGroups();canWrite=!!group()}
 };
 async function selectGroup(id){
-  gid=id;store.set('ktb-group',id);W=[];S=[];L=[];M=[];CO=[];
+  gid=id;store.set('ktb-group',id);W=[];S=[];L=[];M=[];
   if(chan){sb.removeChannel(chan);chan=null}
   if(!gid){canWrite=false;loaded=true;renderAll();return}
   canWrite=!!group();
-  try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations(),loadMembers(),loaders.callouts().catch(()=>{coReady=false})])}catch(e){oops(e,"Couldn't load the group")}
+  try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations(),loadMembers()])}catch(e){oops(e,"Couldn't load the group")}
   loaded=true;renderAll();
   chan=sb.channel('g-'+gid);
   for(const t of ['workouts','sessions','locations','group_members'])
     chan.on('postgres_changes',{event:'*',schema:'public',table:t,filter:'group_id=eq.'+gid},async()=>{try{await loaders[t]();renderAll();if(t==='locations'&&$('#ds').open)drawLocs()}catch(e){}});
-  chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'callouts',filter:'group_id=eq.'+gid},({new:c})=>{if(!c||CO.some(x=>x.id===c.id))return;CO=[c,...CO];
-    if(c.to_id===me.id){coBanner(c);if(view==='me')store.set(coSeenKey(),c.created_at)}else if(c.from_id!==me.id)toast(c.line);renderMe();coBadge()});
   chan.subscribe();
-  const un=coUnseen();if(un.length){coBanner(un[0]);if(un.length>1)setTimeout(()=>toast(`You got called out ${un.length} times`),900)}coBadge();
 }
 async function boot(){
   $('#auth').hidden=true;$('#app').hidden=false;$('#tabs').hidden=false;$('#fab').hidden=false;
@@ -390,7 +365,6 @@ document.addEventListener('click',e=>{
   if(locOpen&&!e.target.closest('.fpanel,[data-act=locsel]')){locOpen=false;renderHome()}
   if(openF&&!e.target.closest('#fp,#fpan')){openF=null;chips()}
 },true);
-$('#coban').addEventListener('click',()=>{$('#coban').hidden=true});
 $('#photo').addEventListener('change',async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
   try{const bmp=await createImageBitmap(file);const s=Math.min(bmp.width,bmp.height),c=document.createElement('canvas');c.width=c.height=320;
@@ -457,7 +431,6 @@ document.addEventListener('click',async e=>{
     renderAll();return toast('Location set to '+d.hloc)}
   if(d.gsel){tap();armed=null;loaded=false;renderMe();await selectGroup(d.gsel);return}
   if(d.role){const m=M.find(x=>x.user_id===d.role);const {error}=await sb.from('group_members').update({role:m.role==='leader'?'member':'leader'}).eq('group_id',gid).eq('user_id',d.role);if(error)return oops(error);await loadMembers();renderMe();return}
-  if(d.co){return sendCO(d.co,d.k)}
   if(d.kick){if(armed!==d.kick){armed=d.kick;return renderMe()}armed=null;const {error}=await sb.from('group_members').delete().eq('group_id',gid).eq('user_id',d.kick);if(error)return oops(error);await loadMembers();renderMe();return toast('Removed from the group')}
   if(d.fo){tap();openF=openF===d.fo?null:d.fo;chips();return}
   if(d.fd!==undefined){tap();filt.day=filt.day===d.fd?null:d.fd;openF=null;renderWorkouts()}
@@ -477,7 +450,7 @@ $('#fab').addEventListener('click',()=>{tap();if(!gid){toast('First, create your
 document.addEventListener('input',e=>{if(e.target.classList.contains('pin'))e.target.style.width=Math.max((e.target.value||e.target.placeholder).length,2)+.4+'ch';if(e.target.id==='tba-t')tbaText=e.target.value;
   if(e.target.id==='tba-q'){tbaQ=e.target.value;const pos=e.target.selectionStart;renderHome();const q=$('#tba-q');q.focus({preventScroll:true});q.setSelectionRange(pos,pos)}});
 $('#q').addEventListener('input',e=>{filt.q=e.target.value;renderWorkouts()});
-document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&gid&&me){try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations(),loaders.callouts().catch(()=>{})]);renderAll();const un=coUnseen();if(un.length)coBanner(un[0]);coBadge()}catch(e){}}});
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&gid&&me){try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations()]);renderAll()}catch(e){}}});
 
 // ---------- start ----------
 const params=new URLSearchParams(location.search);

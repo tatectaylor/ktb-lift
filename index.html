@@ -235,25 +235,6 @@ button.empty.tba{display:block;font:inherit;color:var(--mute);cursor:pointer;pos
 .pitem{display:grid;gap:3px;text-align:left;font:inherit;color:var(--ink);padding:12px 14px;border-radius:14px;border:1px solid var(--hair);background:rgba(255,255,255,.05);cursor:pointer}
 .tba .pitem b{font-size:16px;text-align:left;font-family:inherit;font-weight:600;margin:0;display:block}.pitem small{color:var(--mute);font-size:12px}
 .pitem:active{transform:scale(.98)}
-.mact.co{margin-left:auto}
-.mact.co .btn{height:32px;padding:0 12px;font-size:13px}
-.cofeed{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1)}
-.cofeed h4{margin:0 0 10px}
-.cotal{border:1px solid var(--hair);border-radius:14px;padding:10px 12px;background:rgba(255,255,255,.04)}
-.cotal small{display:block;color:var(--mute);font-size:12px}
-.cotal b{font-family:"Barlow Condensed";font-size:24px}.cotal em{font-style:normal;color:var(--or);font-weight:700;margin-left:6px}
-.colist{display:grid;gap:8px;margin-top:10px}
-.coitem{display:flex;gap:10px;align-items:flex-start}
-.cok{font-family:"Barlow Condensed";font-weight:800;font-size:13px;letter-spacing:.06em;padding:3px 7px;border-radius:7px;background:var(--ink);color:#000;flex:none;margin-top:1px}
-.col{font-size:14px;line-height:1.35}.col small{display:block;color:var(--dim);font-size:11.5px;margin-top:2px}
-#coban{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);width:min(92vw,420px);z-index:60;border-radius:24px;padding:18px 20px;display:grid;gap:4px;text-align:center;cursor:pointer;background:linear-gradient(160deg,rgba(40,40,44,.92),rgba(12,12,14,.94));border:1px solid rgba(255,255,255,.22);box-shadow:0 20px 60px rgba(0,0,0,.7);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)}
-#coban b{font-family:"Barlow Condensed";font-size:56px;line-height:.95;letter-spacing:.04em;color:var(--or)}
-#coban span{font-size:17px;font-weight:600}#coban small{color:var(--mute);font-size:12px}
-#coban.on{animation:coin .5s cubic-bezier(.2,1.4,.4,1)}
-#coban[data-k=soft].on b{animation:wob .9s ease .2s}
-@keyframes coin{from{opacity:0;transform:translate(-50%,-30px) scale(.9)}to{opacity:1;transform:translate(-50%,0)}}
-@keyframes wob{0%,100%{transform:none}25%{transform:scaleY(.85) skewX(-6deg)}50%{transform:scaleY(1.08) skewX(4deg)}75%{transform:scaleY(.95)}}
-.tabs button.dot{position:relative}.tabs button.dot::after{content:"";position:absolute;top:6px;left:calc(50% + 10px);width:9px;height:9px;border-radius:50%;background:var(--or);box-shadow:0 0 0 2px #000}
 .dnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 4px}
 .dar{width:44px;height:44px;border-radius:50%;border:1px solid var(--hair);background:rgba(255,255,255,.06);color:var(--ink);font-size:28px;line-height:1;display:grid;place-items:center;padding-bottom:4px;cursor:pointer;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 .dar:active{transform:scale(.94)}
@@ -301,7 +282,6 @@ button.empty.tba{display:block;font:inherit;color:var(--mute);cursor:pointer;pos
   <section id="v-me" hidden></section>
 </main>
 <button class="fab w" id="fab" aria-label="Add workout" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-<div id="coban" hidden role="status" aria-live="polite"></div>
 <nav class="tabs" role="tablist" id="tabs" hidden><div>
   <button role="tab" data-v="workouts" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/></svg>Workouts</button>
   <button role="tab" data-v="home" aria-selected="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
@@ -383,6 +363,6 @@ button.empty.tba{display:block;font:inherit;color:var(--mute);cursor:pointer;pos
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="/config.js"></script>
-<script src="/app.js?v=20"></script>
+<script src="/app.js?v=19"></script>
 </body>
 </html>
