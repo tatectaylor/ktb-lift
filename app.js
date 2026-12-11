@@ -72,7 +72,12 @@ function renderHome(){
   const el=$('#v-home');if(!loaded)return;
   if(!gid){el.innerHTML=noGroup();return}
   const up=upcoming(),n=up[0];
-  if(!n){el.innerHTML=`<div class="eyebrow" style="margin-top:4px">${esc(group()?.name||'')}</div><div class="empty" style="margin-top:20px"><b>Rest day</b>${canWrite?'Tap + to post the next lift.':'No lift on the calendar yet. Check back soon.'}</div>`;return}
+  if(!n){
+    const dy=dayOf(today()),byNew=[...W].sort((a,b)=>created(b)-created(a)),w=byNew.find(x=>(x.days||[]).includes(dy))||byNew[0];
+    let h=`<div class="pills"><button class="pill" data-ns="${esc(w?.id||'')}">${PIN}<span>Set location</span></button><button class="pill" data-ns="${esc(w?.id||'')}">${CLK}<span>Set day & time</span></button></div>`;
+    h+=`<div class="eyebrow">${w?'Not scheduled yet. Tap a pill to set it.':''}</div>`;
+    h+=w?`<h1 class="day">${esc(w.title)}</h1>${fmt(w)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<div class="empty" style="margin-top:10px"><b>No workouts yet</b>Tap + to paste the first one.</div>`;
+    el.innerHTML=h;return}
   const w=wById(n.workout_id),addr=addrOf(n);
   const locPill=addr?`<a class="pill" href="${maps(addr)}" target="_blank" rel="noopener">${PIN}<span>${esc(n.location)}</span></a>`:`<span class="pill">${PIN}<span>${esc(n.location)}</span></span>`;
   let h=`<div class="pills">${locPill}<button class="pill" ${canWrite?`data-es="${esc(n.id)}"`:'tabindex="-1" style="cursor:default"'}>${CLK}<span>${esc(rel(n.date))} · ${esc(ftime(n.time))}</span></button></div>`;
