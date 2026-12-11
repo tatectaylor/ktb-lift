@@ -61,7 +61,6 @@ function fmt(w,home){
   if(p.warm.length)h+=`<h4>Warm-up</h4><div class="blks">${p.warm.map((x,i)=>`<div class="blk wb"><div class="num">${i+1}</div><div><div class="ex"${ed('w',i,0)}><span class="n">${esc(x.name)}</span><span class="rx">${esc(x.rx)}</span></div></div></div>`).join('')}</div>`;
   if(p.blocks.length)h+=`<h4>Workout</h4><div class="blks">`+p.blocks.map((b,bi)=>`<div class="blk"><div class="num">${esc(b.n)}</div><div>${b.items.length>1?`<div class="ss">${b.items.length===2?'Superset':'Circuit'}</div>`:''}${b.items.map((x,ii)=>`<div class="ex"${ed('b',bi,ii)}><span>${b.items.length>1?`<span class="l">${esc(x.l)}</span>`:''}<span class="n">${esc(x.name)}</span></span><span class="rx">${esc(x.rx)}</span></div>`).join('')}</div></div>`).join('')+'</div>';
   if(!p.warm.length&&!p.blocks.length&&w.exercises)h=`<p class="raw">${esc(w.exercises)}</p>`;
-  if(home&&canWrite&&w.id)h+=`<button class="btn sm" data-ew="${id}" style="margin-top:14px">Edit workout name, tags or text</button>`;
   return h;
 }
 function serialize(p){
@@ -157,8 +156,8 @@ B). Row - 3x10">${esc(tbaText)}</textarea><div class="two"><button class="btn" d
     :`<button class="empty tba" data-act="tba" style="margin-top:20px;width:100%"><b>Workout</b>Paste, type, pick or randomize<span class="tplus">+</span></button>`;
   h+=w&&!tbaOpen?`${fmt(w,1)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:(!canWrite&&!n?`<div class="empty" style="margin-top:20px"><b>Nothing set</b>No lift on this day yet.</div>`:tba);
   if(n?.note)h+=`<p class="note">${esc(n.note)}</p>`;
-  if(n)h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button><button class="btn sm" data-es="${esc(n.id)}">Edit lift</button>${w&&canWrite&&!tbaOpen?`<button class="btn sm" data-act="tba">Change workout</button>`:''}</div>`;
-  if(canWrite)h+=`<button class="btn pri savelift" data-act="savelift">${n?'Save lift':'Save lift for this day'}</button>`;
+  if(n)h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button>${w&&canWrite&&!tbaOpen?`<button class="btn sm" data-act="tba">Change workout</button>`:''}</div>`;
+  if(canWrite)h+=`<div class="two savelift">${n?`<button class="btn" data-es="${esc(n.id)}">Edit</button>`:`<button class="btn" data-ns="">Edit</button>`}<button class="btn pri" data-act="savelift">Save lift</button></div>`;
   el.innerHTML=h;
 }
 setInterval(()=>{const c=$('#cd');if(!c||view!=='home')return;if(today()!==rt){if(hd===rt)hd=today();rt=today();return renderHome()}const t=countdown(dayS());c.innerHTML=t?`<span class="live"></span><span>${esc(t)}</span>`:''},30000);
@@ -308,6 +307,7 @@ function drawLocs(){
   const names=L.map(l=>l.name);if(selLoc&&!names.includes(selLoc))names.unshift(selLoc);
   $('#lp').innerHTML=names.map(n=>{const l=L.find(x=>x.name===n);return `<button type="button" class="chip" data-loc="${esc(n)}" aria-pressed="${n===selLoc}">${esc(n)}${l?`<span class="rm" data-rmloc="${esc(l.id)}" aria-label="Remove">✕</span>`:''}</button>`}).join('')+`<button type="button" class="chip" id="addloc">+ New</button>`;
 }
+function syncEW(){const v=$('#fs').workout.value;const b=$('#ds-ew');b.hidden=!v;b.dataset.ew=v}
 function fillWorkouts(){const f=$('#fs'),cur=f.workout.value,dy=f.date.value?dayOf(f.date.value):null;
   const all=[...W].sort((a,b)=>created(b)-created(a)),fit=all.filter(w=>(w.days||[]).includes(dy)),rest=all.filter(w=>!fit.includes(w));
   const o=w=>`<option value="${esc(w.id)}">${esc(w.title)}${w.type?' · '+esc(w.type):''}</option>`;
@@ -315,13 +315,14 @@ function fillWorkouts(){const f=$('#fs'),cur=f.workout.value,dy=f.date.value?day
   if(cur)f.workout.value=cur}
 function drawQD(){const f=$('#fs'),cur=f.date.value;const out=[];for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);const k=ymd(d);out.push(`<button type="button" class="chip" data-qd="${k}" aria-pressed="${k===cur}">${i===0?'Today':i===1?'Tomorrow':DAYS[(d.getDay()+6)%7]+' '+d.getDate()}</button>`)}$('#qd').innerHTML=out.join('')}
 $('#qd').addEventListener('click',e=>{const b=e.target.closest('[data-qd]');if(!b)return;tap();$('#fs').date.value=b.dataset.qd;fillWorkouts();drawQD()});
-$('#fs').date.addEventListener('change',()=>{fillWorkouts();drawQD()});
+$('#fs').date.addEventListener('change',()=>{fillWorkouts();drawQD();syncEW()});
+$('#fs').workout.addEventListener('change',syncEW);
 function openS(s,wid,day){editS=s||null;const f=$('#fs');f.reset();$('#ds-h').textContent=s?'Edit lift':'Set the lift';
   const last=[...S].sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)))[0];
   let date=s?.date||day||today();const ww=!s&&wid&&wById(wid);
   if(!day&&ww&&(ww.days||[]).length){for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);if(ww.days.includes(dayOf(ymd(d)))){date=ymd(d);break}}}
   f.date.value=date;fillWorkouts();drawQD();
-  f.time.value=s?.time||last?.time||'17:30';f.workout.value=s?.workout_id||wid||'';f.note.value=s?.note||'';
+  f.time.value=s?.time||last?.time||'17:30';f.workout.value=s?.workout_id||wid||'';f.note.value=s?.note||'';syncEW();
   selLoc=s?.location||last?.location||L[0]?.name||null;$('#nl').hidden=true;$('#lp').classList.remove('managing');$('#mng').textContent='Edit';drawLocs();
   $('#ds-del').hidden=!s;arm($('#ds-del'),false);$('#ds').showModal()}
 $('#lp').addEventListener('click',async e=>{
@@ -441,7 +442,7 @@ document.addEventListener('click',async e=>{
   else if(d.fm!==undefined){tap();filt.muscle.has(d.fm)?filt.muscle.delete(d.fm):filt.muscle.add(d.fm);renderWorkouts()}
   else if(d.fi!==undefined){tap();filt.int=filt.int===d.fi?null:d.fi;openF=null;renderWorkouts()}
   else if(d.clear!==undefined){openF=null;filt.day=null;filt.type=null;filt.int=null;filt.muscle.clear();filt.q='';$('#q').value='';renderWorkouts()}
-  else if(d.ew){e.preventDefault();openW(wById(d.ew))}
+  else if(d.ew){e.preventDefault();if(t.id==='ds-ew')$('#ds').close();openW(wById(d.ew))}
   else if(d.es){openS(S.find(s=>s.id===d.es))}
   else if(d.ns!==undefined){e.preventDefault();d.ns?openS(null,d.ns):openS(null,null,hd)}
   else if(d.copy){const s=S.find(x=>x.id===d.copy);try{await navigator.clipboard.writeText(groupText(s));toast('Copied for the group chat')}catch(err){toast('Copy was blocked on this device')}}
