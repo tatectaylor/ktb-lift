@@ -99,6 +99,7 @@ const CHEV='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="
 
 // ---------- render ----------
 function noGroup(){return `<div class="empty" style="margin-top:30px"><b>Join your crew</b>Create a group and invite your friends, or join one with an invite code.<div class="acts" style="margin-top:18px"><button class="btn pri" data-act="newgroup">Create a group</button><button class="btn" data-act="joingroup">Join with a code</button></div></div>`}
+let tbaPick=false,tbaQ='';
 let locOpen=false,attachTo=null,tbaOpen=false,tbaText='',hd=today(),rt=today();
 const dayS=()=>S.filter(s=>s.date===hd).sort((a,b)=>a.time.localeCompare(b.time))[0];
 const lastS=()=>[...S].sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)))[0];
@@ -106,9 +107,17 @@ async function ensureS(patch){const n=dayS();const ts={updated_at:new Date().toI
   const q=n?sb.from('sessions').update({...patch,...ts}).eq('id',n.id)
     :sb.from('sessions').insert({group_id:gid,date:hd,time:lastS()?.time||'17:30',location:lastS()?.location||L[0]?.name||'TBA',address:'',workout_id:null,note:'',...patch,...ts});
   const {data,error}=await q.select().single();if(error)throw error;S=[...S.filter(x=>x.id!==data.id),{...data,time:String(data.time).slice(0,5)}];return data}
-function goDay(k,dir){if(!k||k===hd)return;hd=k;locOpen=false;tbaOpen=false;tbaText='';tap();renderHome();const v=$('#v-home');v.classList.remove('sl','sr');void v.offsetWidth;v.classList.add(dir<0?'sr':'sl')}
+function goDay(k,dir){if(!k||k===hd)return;hd=k;locOpen=false;tbaOpen=false;tbaPick=false;tbaQ='';tbaText='';tap();renderHome();const v=$('#v-home');v.classList.remove('sl','sr');void v.offsetWidth;v.classList.add(dir<0?'sr':'sl')}
 const shift=(k,n)=>{const d=pdate(k);d.setDate(d.getDate()+n);return ymd(d)};
 const CLIP='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>';
+const LIST='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>';
+const DICE='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>';
+function dayFit(){const dy=dayOf(hd),type=Object.keys(DEF_DAYS).find(k=>DEF_DAYS[k].includes(dy));return w=>(w.days||[]).includes(dy)||(type&&w.type===type)}
+function pickList(){const fit=dayFit(),q=tbaQ.trim().toLowerCase();
+  let list=[...W].sort((a,b)=>(fit(b)-fit(a))||created(b)-created(a));
+  if(q)list=list.filter(w=>(w.title+' '+w.exercises+' '+(w.type||'')).toLowerCase().includes(q));
+  return `<input class="f" id="tba-q" placeholder="Search saved workouts" value="${esc(tbaQ)}" autocomplete="off"><div class="plist">${list.map(w=>`<button class="pitem" data-pickw="${esc(w.id)}"><b>${esc(w.title)}</b><small>${tagLine(w)}</small></button>`).join('')||'<div class="meta" style="text-align:center;padding:10px">No matches</div>'}</div>`}
+async function attachW(id,msg){try{await ensureS({workout_id:id});tbaOpen=false;tbaPick=false;tbaQ='';tbaText='';renderAll();toast(msg)}catch(err){oops(err)}}
 async function quickPost(text,sid){
   text=(text||'').trim();if(!text)return toast('Nothing to paste yet');
   const p=parse(text);if(!p.blocks.length&&!p.warm.length)return toast("That doesn't look like a workout");
@@ -140,15 +149,15 @@ function renderHome(){
   const cd=n&&cdOK?countdown(n):'';
   h+=`<div class="eyebrow" id="cd">${cd?`<span class="live"></span><span>${esc(cd)}</span>`:''}</div>`;
   const tba=!canWrite?`<div class="empty" style="margin-top:20px"><b>Workout TBA</b>The workout hasn't been posted yet.</div>`
-    :tbaOpen?`<div class="empty tba open" style="margin-top:20px"><b>Workout TBA</b><button class="btn pri paste" data-act="paste">${CLIP}Paste workout</button><textarea class="f" id="tba-t" rows="7" placeholder="Or type it out:
+    :tbaOpen?`<div class="empty tba open" style="margin-top:20px"><b>${w?'Change workout':'Workout TBA'}</b><button class="btn pri paste" data-act="paste">${CLIP}Paste workout</button>${W.length?`<div class="two"><button class="btn" data-act="tbapick" aria-pressed="${tbaPick}">${LIST}Saved</button><button class="btn" data-act="tbarand">${DICE}Random</button></div>`:''}${tbaPick?pickList():''}<textarea class="f" id="tba-t" rows="7" placeholder="Or type it out:
 Day 3
 - Plate RDL 2x10
 1). Bench - 4x6
 B). Row - 3x10">${esc(tbaText)}</textarea><div class="two"><button class="btn" data-act="tbacancel">Cancel</button><button class="btn pri" data-act="tbapost">Post</button></div></div>`
-    :`<button class="empty tba" data-act="tba" style="margin-top:20px;width:100%"><b>Workout TBA</b>Tap to paste the workout<span class="tplus">+</span></button>`;
-  h+=w?`${fmt(w,1)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:(!canWrite&&!n?`<div class="empty" style="margin-top:20px"><b>Nothing set</b>No lift on this day yet.</div>`:tba);
+    :`<button class="empty tba" data-act="tba" style="margin-top:20px;width:100%"><b>Workout TBA</b>Tap to paste, pick or randomize<span class="tplus">+</span></button>`;
+  h+=w&&!tbaOpen?`${fmt(w,1)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:(!canWrite&&!n?`<div class="empty" style="margin-top:20px"><b>Nothing set</b>No lift on this day yet.</div>`:tba);
   if(n?.note)h+=`<p class="note">${esc(n.note)}</p>`;
-  if(n)h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button><button class="btn sm w" data-es="${esc(n.id)}">Edit lift</button></div>`;
+  if(n)h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button><button class="btn sm" data-es="${esc(n.id)}">Edit lift</button>${w&&canWrite&&!tbaOpen?`<button class="btn sm" data-act="tba">Change workout</button>`:''}</div>`;
   el.innerHTML=h;
 }
 setInterval(()=>{const c=$('#cd');if(!c||view!=='home')return;if(today()!==rt){if(hd===rt)hd=today();rt=today();return renderHome()}const t=countdown(dayS());c.innerHTML=t?`<span class="live"></span><span>${esc(t)}</span>`:''},30000);
@@ -388,7 +397,10 @@ document.addEventListener('click',async e=>{
     if(a==='dnext')return goDay(shift(hd,1),1);
     if(a==='dtoday')return goDay(today(),today()<hd?-1:1);
     if(a==='tba'){tbaOpen=true;renderHome();return setTimeout(()=>$('#tba-t')?.focus({preventScroll:true}),50)}
-    if(a==='tbacancel'){tbaOpen=false;tbaText='';return renderHome()}
+    if(a==='tbacancel'){tbaOpen=false;tbaPick=false;tbaQ='';tbaText='';return renderHome()}
+    if(a==='tbapick'){tap();tbaPick=!tbaPick;return renderHome()}
+    if(a==='tbarand'){const cur=dayS()?.workout_id,fit=dayFit();let pool=W.filter(w=>fit(w)&&w.id!==cur);if(!pool.length)pool=W.filter(w=>w.id!==cur);if(!pool.length)pool=W;
+      const r=pool[Math.floor(Math.random()*pool.length)];tap();return attachW(r.id,'Random: '+r.title)}
     if(a==='tbapost')return quickPost($('#tba-t')?.value);
     if(a==='paste'){let txt='';try{txt=await navigator.clipboard.readText()}catch(e){}
       if(!txt.trim()){$('#tba-t')?.focus();return toast('Long-press the box and tap Paste')}
@@ -406,6 +418,7 @@ document.addEventListener('click',async e=>{
       await loadGroups();await selectGroup(G[0]?.id||null);return toast('You left the group')}
     return;
   }
+  if(d.pickw){tap();const w=wById(d.pickw);return attachW(d.pickw,'Set to '+(w?.title||'workout'))}
   if(d.hloc!==undefined){tap();locOpen=false;
     if(!canWrite)return renderHome();
     try{await ensureS({location:d.hloc,address:(L.find(l=>l.name===d.hloc)||{}).address||''})}catch(err){return oops(err)}
@@ -428,7 +441,8 @@ $('#fab').addEventListener('click',()=>{tap();if(!gid){toast('First, create your
 {let sx=0,sy=0,ok=false;
   document.addEventListener('touchstart',e=>{const t=e.touches[0];ok=view==='home'&&e.touches.length===1&&!e.target.closest('textarea,input,select,.fpanel,dialog,.tabs,#auth');sx=t.clientX;sy=t.clientY},{passive:true});
   document.addEventListener('touchend',e=>{if(!ok||!gid||view!=='home'||document.querySelector('dialog[open]'))return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)goDay(shift(hd,dx<0?1:-1),dx<0?1:-1)},{passive:true})}
-document.addEventListener('input',e=>{if(e.target.id==='tba-t')tbaText=e.target.value});
+document.addEventListener('input',e=>{if(e.target.id==='tba-t')tbaText=e.target.value;
+  if(e.target.id==='tba-q'){tbaQ=e.target.value;const pos=e.target.selectionStart;renderHome();const q=$('#tba-q');q.focus({preventScroll:true});q.setSelectionRange(pos,pos)}});
 $('#q').addEventListener('input',e=>{filt.q=e.target.value;renderWorkouts()});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&gid&&me){try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations()]);renderAll()}catch(e){}}});
 
