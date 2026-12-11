@@ -186,11 +186,10 @@ let armed=null;
 function renderMe(){
   const el=$('#v-me');if(!loaded)return;
   const nm=P.name||'';const ph=okPhoto(P.photo);
-  const stat=(l,v,u)=>`<div class="stat"><small>${l}</small><b>${v?esc(v)+(u?`<em>${u}</em>`:''):'<span style="color:var(--dim)">–</span>'}</b></div>`;
+  const stat=(l,k,u,ph,im)=>`<label class="stat"><small>${l}</small><span class="sv"><input class="pin" data-pf="${k}" style="width:${Math.max(String(P[k]||ph).length,2)+.4}ch" value="${esc(P[k]||'')}" placeholder="${ph}" maxlength="10"${im?` inputmode="${im}"`:''} enterkeyhint="done" autocomplete="off">${u?`<em>${u}</em>`:''}</span></label>`;
   let h=`<div class="prof"><div class="avwrap"><button class="ava" id="ava" aria-label="Change photo">${ph?`<img alt="Your photo" src="${ph}">`:`<i>${esc((nm.trim()[0]||'?').toUpperCase())}</i>`}</button><span class="cam"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></div>
-  <h2>${esc(nm||'Add your name')}</h2></div>
-  <div class="stats" style="margin-top:8px">${stat('Height',P.height,'')}${stat('Weight',P.bw,'lb')}</div>
-  <div class="acts" style="margin-top:16px"><button class="btn" data-act="editme">Edit profile</button></div>`;
+  <input class="pname" data-pf="name" value="${esc(nm)}" placeholder="Add your name" maxlength="40" enterkeyhint="done" autocomplete="off"></div>
+  <div class="stats" style="margin-top:8px">${stat('Height','height','',"5'11\"",'')}${stat('Weight','bw','lb','–','decimal')}</div>`;
   // groups
   h+=`<h4 style="margin-top:36px">Groups</h4>`;
   if(G.length){
@@ -359,6 +358,13 @@ $('#fm').addEventListener('submit',async e=>{
   if(e.submitter?.value!=='save')return;e.preventDefault();const f=e.target;
   if(await saveMe({name:f.name.value.trim(),bw:f.bw.value.trim(),height:f.height.value.trim()})){$('#dm').close();toast('Profile saved')}
 });
+document.addEventListener('change',async e=>{const k=e.target.dataset?.pf;if(!k)return;const v=e.target.value.trim();if(v===(P[k]||''))return;setTimeout(async()=>{const f=document.activeElement?.dataset?.pf;if(await saveMe({[k]:v})){toast('Saved');if(f){const n=document.querySelector(`[data-pf="${f}"]`);n?.focus({preventScroll:true})}}},0)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset?.pf){e.preventDefault();e.target.blur()}});
+// tap outside closes open dropdowns
+document.addEventListener('click',e=>{
+  if(locOpen&&!e.target.closest('.fpanel,[data-act=locsel]')){locOpen=false;renderHome()}
+  if(openF&&!e.target.closest('#fp,#fpan')){openF=null;chips()}
+},true);
 $('#photo').addEventListener('change',async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
   try{const bmp=await createImageBitmap(file);const s=Math.min(bmp.width,bmp.height),c=document.createElement('canvas');c.width=c.height=320;
@@ -441,7 +447,7 @@ $('#fab').addEventListener('click',()=>{tap();if(!gid){toast('First, create your
 {let sx=0,sy=0,ok=false;
   document.addEventListener('touchstart',e=>{const t=e.touches[0];ok=view==='home'&&e.touches.length===1&&!e.target.closest('textarea,input,select,.fpanel,dialog,.tabs,#auth');sx=t.clientX;sy=t.clientY},{passive:true});
   document.addEventListener('touchend',e=>{if(!ok||!gid||view!=='home'||document.querySelector('dialog[open]'))return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)goDay(shift(hd,dx<0?1:-1),dx<0?1:-1)},{passive:true})}
-document.addEventListener('input',e=>{if(e.target.id==='tba-t')tbaText=e.target.value;
+document.addEventListener('input',e=>{if(e.target.classList.contains('pin'))e.target.style.width=Math.max((e.target.value||e.target.placeholder).length,2)+.4+'ch';if(e.target.id==='tba-t')tbaText=e.target.value;
   if(e.target.id==='tba-q'){tbaQ=e.target.value;const pos=e.target.selectionStart;renderHome();const q=$('#tba-q');q.focus({preventScroll:true});q.setSelectionRange(pos,pos)}});
 $('#q').addEventListener('input',e=>{filt.q=e.target.value;renderWorkouts()});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&gid&&me){try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations()]);renderAll()}catch(e){}}});

@@ -136,6 +136,14 @@ select.f{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg xml
 .stat{background:var(--s1);border:1px solid var(--hair);border-radius:18px;padding:14px 16px}
 .stat small{display:block;color:var(--mute);font-weight:500;font-size:13px}
 .stat b{font-family:"Barlow Condensed";font-size:40px;font-weight:800;line-height:1.05}
+.stat{cursor:text;display:block}
+.sv{display:flex;align-items:baseline;gap:4px}
+.pin{min-width:2ch;max-width:100%;background:none;border:0;outline:0;color:var(--ink);font-family:"Barlow Condensed";font-size:40px;font-weight:800;line-height:1.05;padding:0}
+.pin::placeholder,.pname::placeholder{color:var(--dim)}
+.sv em{font-style:normal;font-size:15px;color:var(--mute);font-family:Inter;font-weight:500}
+.stat:focus-within{border-color:rgba(255,255,255,.35)}
+.pname{background:none;border:0;outline:0;color:var(--ink);font-family:"Barlow Condensed";font-size:40px;font-weight:800;text-align:center;width:100%;margin-top:6px;padding:2px 0;border-bottom:1px solid transparent}
+.pname:focus{border-bottom-color:var(--hair)}
 .stat b em{font-style:normal;font-size:15px;color:var(--mute);margin-left:4px;font-family:Inter;font-weight:500}
 .gridf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
@@ -355,6 +363,6 @@ button.empty.tba{display:block;font:inherit;color:var(--mute);cursor:pointer;pos
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="/config.js"></script>
-<script src="/app.js?v=18"></script>
+<script src="/app.js?v=19"></script>
 </body>
 </html>
