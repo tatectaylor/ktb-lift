@@ -98,7 +98,7 @@ const CHEV='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="
 
 // ---------- render ----------
 function noGroup(){return `<div class="empty" style="margin-top:30px"><b>Join your crew</b>Create a group and invite your friends, or join one with an invite code.<div class="acts" style="margin-top:18px"><button class="btn pri" data-act="newgroup">Create a group</button><button class="btn" data-act="joingroup">Join with a code</button></div></div>`}
-let tbaPick=false,tbaQ='';
+let tbaPick=false,tbaQ='',resetArm=false;
 let locOpen=false,attachTo=null,tbaOpen=false,tbaText='',hd=today(),rt=today();
 const dayS=()=>S.filter(s=>s.date===hd).sort((a,b)=>a.time.localeCompare(b.time))[0];
 const lastS=()=>[...S].sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)))[0];
@@ -106,7 +106,7 @@ async function ensureS(patch){const n=dayS();const ts={updated_at:new Date().toI
   const q=n?sb.from('sessions').update({...patch,...ts}).eq('id',n.id)
     :sb.from('sessions').insert({group_id:gid,date:hd,time:lastS()?.time||'17:30',location:lastS()?.location||L[0]?.name||'TBA',address:'',workout_id:null,note:'',...patch,...ts});
   const {data,error}=await q.select().single();if(error)throw error;S=[...S.filter(x=>x.id!==data.id),{...data,time:String(data.time).slice(0,5)}];return data}
-function goDay(k,dir){if(!k||k===hd)return;hd=k;locOpen=false;tbaOpen=false;tbaPick=false;tbaQ='';tbaText='';tap();renderHome();const v=$('#v-home');v.classList.remove('sl','sr');void v.offsetWidth;v.classList.add(dir<0?'sr':'sl')}
+function goDay(k,dir){if(!k||k===hd)return;hd=k;locOpen=false;tbaOpen=false;tbaPick=false;tbaQ='';tbaText='';resetArm=false;tap();renderHome();const v=$('#v-home');v.classList.remove('sl','sr');void v.offsetWidth;v.classList.add(dir<0?'sr':'sl')}
 const shift=(k,n)=>{const d=pdate(k);d.setDate(d.getDate()+n);return ymd(d)};
 const CLIP='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>';
 const LIST='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>';
@@ -158,6 +158,7 @@ B). Row - 3x10">${esc(tbaText)}</textarea><div class="two"><button class="btn" d
   if(n?.note)h+=`<p class="note">${esc(n.note)}</p>`;
   if(n)h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button>${w&&canWrite&&!tbaOpen?`<button class="btn sm" data-act="tba">Change workout</button>`:''}</div>`;
   if(canWrite)h+=`<div class="two savelift">${n?`<button class="btn" data-es="${esc(n.id)}">Edit</button>`:`<button class="btn" data-ns="">Edit</button>`}<button class="btn pri" data-act="savelift">Save lift</button></div>`;
+  if(canWrite&&n)h+=resetArm?`<div class="rconf"><span>Clear this day's location, time and workout? Saved workouts stay in Workouts.</span><div class="two"><button class="btn" data-act="resetno">Cancel</button><button class="btn danger" data-act="resetyes">Yes, reset</button></div></div>`:`<button class="btn ghost resetb" data-act="reset">Reset day</button>`;
   el.innerHTML=h;
 }
 setInterval(()=>{const c=$('#cd');if(!c||view!=='home')return;if(today()!==rt){if(hd===rt)hd=today();rt=today();return renderHome()}const t=countdown(dayS());c.innerHTML=t?`<span class="live"></span><span>${esc(t)}</span>`:''},30000);
@@ -401,6 +402,11 @@ document.addEventListener('click',async e=>{
   if(d.act){const a=d.act;
     if(a==='editme')return openM();
     if(a==='addworkout')return openW(null,d.attach);
+    if(a==='reset'){tap();resetArm=true;renderHome();return document.querySelector('.rconf')?.scrollIntoView({behavior:'smooth',block:'center'})}
+    if(a==='resetno'){resetArm=false;return renderHome()}
+    if(a==='resetyes'){resetArm=false;const ids=S.filter(x=>x.date===hd).map(x=>x.id);
+      if(ids.length){const {error}=await sb.from('sessions').delete().in('id',ids);if(error)return oops(error)}
+      S=S.filter(x=>!ids.includes(x.id));tbaOpen=false;tbaPick=false;tbaText='';locOpen=false;renderAll();window.scrollTo({top:0,behavior:'smooth'});return toast('Day reset')}
     if(a==='savelift'){tap();const txt=$('#tba-t')?.value.trim();if(tbaOpen&&txt)return quickPost(txt);
       try{await ensureS({});tbaOpen=false;tbaPick=false;renderAll();const d=pdate(hd).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});toast('Lift saved for '+d)}catch(err){oops(err)}return}
     if(a==='dprev')return goDay(shift(hd,-1),-1);
