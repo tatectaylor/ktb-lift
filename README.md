@@ -28,6 +28,6 @@ No login means each phone is its own identity. Deleting the app, clearing Safari
 
 ## Who can do what
 
-- **Leaders** can post, edit and schedule workouts, manage locations, invite people, promote others to leader, and remove members. Whoever creates a group is its first leader.
-- **Members** can see the group's workouts and lifts, and edit their own profile.
+- **Everyone in a group** can add, edit and schedule workouts, add locations, and invite people.
+- **Leaders** can also promote others to leader, remove members, and reset the invite code. Whoever creates a group is its first leader.
 - **Profiles** are visible to people who share a group with you.

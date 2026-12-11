@@ -162,7 +162,8 @@ begin
     execute format('drop policy if exists "crew reads" on public.%I', t);
     execute format('drop policy if exists "leader writes" on public.%I', t);
     execute format('create policy "crew reads" on public.%I for select to authenticated using (public.is_member(group_id))', t);
-    execute format('create policy "leader writes" on public.%I for all to authenticated using (public.is_leader(group_id)) with check (public.is_leader(group_id))', t);
+    execute format('drop policy if exists "crew writes" on public.%I', t);
+    execute format('create policy "crew writes" on public.%I for all to authenticated using (public.is_member(group_id)) with check (public.is_member(group_id))', t);
   end loop;
 end $$;
 

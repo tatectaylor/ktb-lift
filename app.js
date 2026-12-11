@@ -36,7 +36,7 @@ const okPhoto=p=>typeof p==='string'&&p.startsWith('data:image/jpeg;base64,')?p:
 const avatar=(p,size)=>{const ph=okPhoto(p?.photo);return `<span class="av" style="width:${size}px;height:${size}px;font-size:${size*.42}px">${ph?`<img alt="" src="${ph}">`:esc(((p?.name||p?.email||'?').trim()[0]||'?').toUpperCase())}</span>`};
 function countdown(s){if(!s)return '';const [y,m,d]=s.date.split('-').map(Number),[h,mi]=s.time.split(':').map(Number);const ms=new Date(y,m-1,d,h,mi)-new Date();
   if(ms<=0&&ms>-2*36e5)return 'Happening now';if(ms<=0)return '';const mins=Math.round(ms/6e4);if(mins<60)return `Starts in ${mins} min`;if(mins<24*60)return `Starts in ${Math.floor(mins/60)}h ${mins%60}m`;const days=Math.round(ms/864e5);return `In ${days} day${days>1?'s':''}`}
-function oops(err,fallback){console.error(err);const m=String(err?.message||'');toast(/row-level security|permission/i.test(m)?'Only a group leader can change this':m&&m.length<80?m:(fallback||'Something went wrong. Try again.'))}
+function oops(err,fallback){console.error(err);const m=String(err?.message||'');toast(/row-level security|permission/i.test(m)?'You need to be in this group to do that':m&&m.length<80?m:(fallback||'Something went wrong. Try again.'))}
 
 // ---------- workout text parser ----------
 function parse(text){
@@ -159,13 +159,13 @@ const loaders={
   workouts:async()=>{const {data,error}=await sb.from('workouts').select('*').eq('group_id',gid);if(error)throw error;W=data||[]},
   sessions:async()=>{const {data,error}=await sb.from('sessions').select('*').eq('group_id',gid).gte('date',ymd(new Date(Date.now()-14*864e5)));if(error)throw error;S=(data||[]).map(s=>({...s,time:String(s.time).slice(0,5)}))},
   locations:async()=>{const {data,error}=await sb.from('locations').select('*').eq('group_id',gid).order('created_at');if(error)throw error;L=data||[]},
-  group_members:async()=>{await loadMembers();await loadGroups();const g=group();canWrite=g?.role==='leader'}
+  group_members:async()=>{await loadMembers();await loadGroups();canWrite=!!group()}
 };
 async function selectGroup(id){
   gid=id;store.set('ktb-group',id);W=[];S=[];L=[];M=[];
   if(chan){sb.removeChannel(chan);chan=null}
   if(!gid){canWrite=false;loaded=true;renderAll();return}
-  canWrite=group()?.role==='leader';
+  canWrite=!!group();
   try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations(),loadMembers()])}catch(e){oops(e,"Couldn't load the group")}
   loaded=true;renderAll();
   chan=sb.channel('g-'+gid);
