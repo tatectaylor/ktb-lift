@@ -100,7 +100,7 @@ function renderWorkouts(){
   const q=filt.q.toLowerCase().trim();
   const list=W.filter(w=>(!filt.day||(w.days||[]).includes(filt.day))&&(!filt.type||w.type===filt.type)&&(!filt.int||w.intensity===filt.int)&&[...filt.muscle].every(m=>(w.muscles||[]).includes(m))&&(!q||(w.title+' '+(w.exercises||'')+' '+(w.notes||'')).toLowerCase().includes(q))).sort((a,b)=>created(b)-created(a));
   const any=filt.day||filt.type||filt.int||filt.muscle.size||q;
-  el.innerHTML=`<div class="row meta" style="margin-bottom:10px;justify-content:space-between">${list.length} of ${W.length} workouts${any?'<button class="btn ghost sm" data-clear style="height:30px">Clear filters</button>':''}</div>`+
+  el.innerHTML=(canWrite?`<button class="addw" data-act="addworkout"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span><b>Add a workout</b><small>Paste it like the group text, then tag it</small></span></button>`:'')+`<div class="row meta" style="margin-bottom:10px;justify-content:space-between">${list.length} of ${W.length} workouts${any?'<button class="btn ghost sm" data-clear style="height:30px">Clear filters</button>':''}</div>`+
   (list.length?list.map(w=>`<details class="card"><summary><div><h3>${esc(w.title)}</h3><div class="meta" style="margin-top:4px">${tagLine(w)}</div></div>${CHEV}</summary><div class="body">${fmt(w)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}
     <div class="row w" style="margin-top:14px"><button class="btn pri sm" data-ns="${esc(w.id)}">Schedule this</button><button class="btn sm" data-ew="${esc(w.id)}">Edit</button></div></div></details>`).join('')
   :`<div class="empty"><b>${W.length?'No matches':'No workouts yet'}</b>${W.length?'Try a different filter.':canWrite?'Tap + to add the first one.':''}</div>`);
@@ -135,7 +135,7 @@ function renderMe(){
   <p class="meta" style="font-size:12px;text-align:center;color:var(--dim);margin-top:28px">No login needed: this phone remembers you. If you delete the app or switch phones, rejoin with your group's invite code.</p>`;
   el.innerHTML=h;
 }
-function renderAll(){renderHome();renderWorkouts();renderMe();document.body.classList.toggle('ro',!canWrite)}
+function renderAll(){renderHome();renderWorkouts();renderMe();document.body.classList.toggle('ro',!canWrite&&!!gid)}
 
 function show(v){view=v;for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.v===v);
   for(const k of ['home','workouts','me']){const s=$('#v-'+k);if(k===v&&s.hidden){s.hidden=false;s.style.animation='none';s.offsetHeight;s.style.animation=''}else if(k!==v)s.hidden=true}
@@ -315,6 +315,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='ava')return $('#photo').click();
   if(d.act){const a=d.act;
     if(a==='editme')return openM();
+    if(a==='addworkout')return openW();
     if(a==='newgroup'){$('#fg').reset();return $('#dg').showModal()}
     if(a==='joingroup'){$('#fj').reset();return $('#dj').showModal()}
     if(a==='invite')return invite();
@@ -339,7 +340,7 @@ document.addEventListener('click',async e=>{
   else if(d.ns!==undefined){e.preventDefault();openS(null,d.ns)}
   else if(d.copy){const s=S.find(x=>x.id===d.copy);try{await navigator.clipboard.writeText(groupText(s));toast('Copied for the group chat')}catch(err){toast('Copy was blocked on this device')}}
 });
-$('#fab').addEventListener('click',()=>{if(!gid)return toast('Create or join a group first');tap();openW()});
+$('#fab').addEventListener('click',()=>{tap();if(!gid){toast('First, create your group');$('#fg').reset();return $('#dg').showModal()}openW()});
 $('#q').addEventListener('input',e=>{filt.q=e.target.value;renderWorkouts()});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&gid&&me){try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations()]);renderAll()}catch(e){}}});
 
