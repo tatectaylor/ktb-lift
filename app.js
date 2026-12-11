@@ -99,7 +99,18 @@ const CHEV='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="
 
 // ---------- render ----------
 function noGroup(){return `<div class="empty" style="margin-top:30px"><b>Join your crew</b>Create a group and invite your friends, or join one with an invite code.<div class="acts" style="margin-top:18px"><button class="btn pri" data-act="newgroup">Create a group</button><button class="btn" data-act="joingroup">Join with a code</button></div></div>`}
-let locOpen=false,attachTo=null;
+let locOpen=false,attachTo=null,tbaOpen=false,tbaText='';
+const CLIP='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>';
+async function quickPost(text,sid){
+  text=(text||'').trim();if(!text)return toast('Nothing to paste yet');
+  const p=parse(text);if(!p.blocks.length&&!p.warm.length)return toast("That doesn't look like a workout");
+  const ses=sid?S.find(x=>x.id===sid):null;const dy=dayOf(ses?ses.date:today());
+  const type=Object.keys(DEF_DAYS).find(k=>DEF_DAYS[k].includes(dy))||'Full body lift';
+  const row={group_id:gid,title:p.title||'Untitled workout',type,intensity:'Moderate',muscles:[],days:[dy],exercises:text,notes:'',updated_at:new Date().toISOString()};
+  try{const {data,error}=await sb.from('workouts').insert(row).select().single();if(error)throw error;W=[...W,data];
+    if(ses){const {data:sd,error:se}=await sb.from('sessions').update({workout_id:data.id,updated_at:new Date().toISOString()}).eq('id',sid).select().single();if(se)throw se;S=[...S.filter(x=>x.id!==sd.id),{...sd,time:String(sd.time).slice(0,5)}]}
+    tbaOpen=false;tbaText='';renderAll();toast('Workout posted')}catch(err){oops(err)}
+}
 function locPanel(n,w){
   if(!locOpen)return '';
   const cur=n?.location;const addr=n?addrOf(n):'';
@@ -116,8 +127,14 @@ function renderHome(){
   let h=`<div class="pills">${locBtn}${timeBtn}</div>${locPanel(n,w)}`;
   const cd=n?countdown(n):'';
   h+=`<div class="eyebrow" id="cd">${cd?`<span class="live"></span><span>${esc(cd)}</span>`:n?'':(w?'Not scheduled yet. Tap a pill to set it.':'')}</div>`;
-  const add=canWrite?`<div class="acts" style="margin-top:16px"><button class="btn pri" data-act="addworkout"${n?` data-attach="${esc(n.id)}"`:''}>+ Paste or type the workout</button></div>`:'';
-  h+=w?`${fmt(w,1)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<div class="empty" style="margin-top:20px"><b>Workout TBA</b>${canWrite?'Paste the group text or type it out.':"The workout hasn't been posted yet."}${add}</div>`;
+  const tba=!canWrite?`<div class="empty" style="margin-top:20px"><b>Workout TBA</b>The workout hasn't been posted yet.</div>`
+    :tbaOpen?`<div class="empty tba open" style="margin-top:20px"><b>Workout TBA</b><button class="btn pri paste" data-act="paste"${n?` data-attach="${esc(n.id)}"`:''}>${CLIP}Paste workout</button><textarea class="f" id="tba-t" rows="7" placeholder="Or type it out:
+Day 3
+- Plate RDL 2x10
+1). Bench - 4x6
+B). Row - 3x10">${esc(tbaText)}</textarea><div class="two"><button class="btn" data-act="tbacancel">Cancel</button><button class="btn pri" data-act="tbapost"${n?` data-attach="${esc(n.id)}"`:''}>Post</button></div></div>`
+    :`<button class="empty tba" data-act="tba" style="margin-top:20px;width:100%"><b>Workout TBA</b>Tap to paste the workout<span class="tplus">+</span></button>`;
+  h+=w?`${fmt(w,1)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:tba;
   if(n?.note)h+=`<p class="note">${esc(n.note)}</p>`;
   if(n)h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button><button class="btn sm w" data-es="${esc(n.id)}">Edit lift</button></div>`;
   el.innerHTML=h;
@@ -355,6 +372,12 @@ document.addEventListener('click',async e=>{
   if(d.act){const a=d.act;
     if(a==='editme')return openM();
     if(a==='addworkout')return openW(null,d.attach);
+    if(a==='tba'){tbaOpen=true;renderHome();return setTimeout(()=>$('#tba-t')?.focus({preventScroll:true}),50)}
+    if(a==='tbacancel'){tbaOpen=false;tbaText='';return renderHome()}
+    if(a==='tbapost')return quickPost($('#tba-t')?.value,d.attach);
+    if(a==='paste'){let txt='';try{txt=await navigator.clipboard.readText()}catch(e){}
+      if(!txt.trim()){$('#tba-t')?.focus();return toast('Long-press the box and tap Paste')}
+      $('#tba-t').value=txt;return quickPost(txt,d.attach)}
     if(a==='locsel'){tap();locOpen=!locOpen;return renderHome()}
     if(a==='newloc'){locOpen=false;const n=upcoming()[0];if(n)openS(n);else openS(null,d.wid);$('#nl').hidden=false;setTimeout(()=>$('#nl-name').focus(),300);return renderHome()}
     if(a==='newgroup'){$('#fg').reset();return $('#dg').showModal()}
@@ -387,7 +410,8 @@ document.addEventListener('click',async e=>{
   else if(d.ns!==undefined){e.preventDefault();openS(null,d.ns)}
   else if(d.copy){const s=S.find(x=>x.id===d.copy);try{await navigator.clipboard.writeText(groupText(s));toast('Copied for the group chat')}catch(err){toast('Copy was blocked on this device')}}
 });
-$('#fab').addEventListener('click',()=>{tap();if(!gid){toast('First, create your group');$('#fg').reset();return $('#dg').showModal()}const n=upcoming()[0];openW(null,view==='home'&&n&&!n.workout_id?n.id:null)});
+$('#fab').addEventListener('click',()=>{tap();if(!gid){toast('First, create your group');$('#fg').reset();return $('#dg').showModal()}const n=upcoming()[0];if(view==='home'&&n&&!n.workout_id){tbaOpen=true;renderHome();window.scrollTo(0,0);return setTimeout(()=>$('#tba-t')?.focus({preventScroll:true}),50)}openW(null)});
+document.addEventListener('input',e=>{if(e.target.id==='tba-t')tbaText=e.target.value});
 $('#q').addEventListener('input',e=>{filt.q=e.target.value;renderWorkouts()});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&gid&&me){try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations()]);renderAll()}catch(e){}}});
 
