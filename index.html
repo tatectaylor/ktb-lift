@@ -220,6 +220,15 @@ button.empty.tba{display:block;font:inherit;color:var(--mute);cursor:pointer;pos
 .tba.open b{text-align:center;margin:0}
 .tba .paste{height:56px;font-size:17px;gap:8px}
 .tba textarea{min-height:150px;font-size:15px}
+.dnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 4px}
+.dar{width:44px;height:44px;border-radius:50%;border:1px solid var(--hair);background:rgba(255,255,255,.06);color:var(--ink);font-size:28px;line-height:1;display:grid;place-items:center;padding-bottom:4px;cursor:pointer;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.dar:active{transform:scale(.94)}
+.dlab{flex:1;background:none;border:0;color:var(--ink);text-align:center;font:inherit;cursor:pointer;display:grid;gap:2px}
+.dlab b{font-family:"Barlow Condensed";font-size:30px;line-height:1;letter-spacing:.01em}
+.dlab small{color:var(--mute);font-size:12.5px}
+#v-home.sl{animation:sl .28s var(--ease)}#v-home.sr{animation:sr .28s var(--ease)}
+@keyframes sl{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes sr{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
 .dt{display:grid;gap:10px}
 .dtrow{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
 .dtl{font-weight:600;font-size:14px;color:var(--mute)}
@@ -338,6 +347,6 @@ button.empty.tba{display:block;font:inherit;color:var(--mute);cursor:pointer;pos
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="/config.js"></script>
-<script src="/app.js?v=13"></script>
+<script src="/app.js?v=14"></script>
 </body>
 </html>
