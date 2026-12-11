@@ -166,6 +166,7 @@ select.f{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg xml
 .mtxt{flex:1;display:grid;line-height:1.3}
 .mtxt b{font-weight:600}
 .mact{display:flex;gap:6px}
+[data-ei]{cursor:pointer;border-radius:8px;transition:background .15s}[data-ei]:active{background:rgba(255,255,255,.08)}
 .addw{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:16px;margin-bottom:16px;border-radius:18px;border:1px dashed rgba(255,255,255,.25);background:var(--s1)}
 .addw svg{flex:none;width:40px;height:40px;padding:9px;border-radius:50%;background:var(--ink);color:#000}
 .addw span{display:grid}
@@ -252,8 +253,8 @@ dialog .f{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14)}
 <dialog id="dw"><form id="fw" method="dialog">
   <div class="grab"></div>
   <div class="sheet-h"><h2 id="dw-h">New workout</h2><button class="x" value="cancel" formnovalidate aria-label="Close">✕</button></div>
+  <label>Workout name<input class="f" name="title" maxlength="80" placeholder="Uses the first line if blank"></label>
   <label>Paste the workout, same as the group text<textarea class="f" name="exercises" placeholder="Day 3&#10;&#10;- iso lunge hold - 2x:30&#10;- Incline Ys - 2x15&#10;&#10;1). DB Bulgarian split squats - 4x5 each&#10;2). Low incline press - 5/8/10&#10;3). DB S.L RDLs - 4x6 each&#10;B). Cable face pulls - 4x10"></textarea></label>
-  <label>Name, optional (uses the first line)<input class="f" name="title" maxlength="80" placeholder="Day 3"></label>
   <div class="two">
     <label>Type of lift<select class="f" name="type"></select></label>
     <label>Intensity<select class="f" name="intensity"></select></label>
@@ -311,10 +312,18 @@ dialog .f{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14)}
   <div class="acts"><button class="btn pri" value="save">Join</button></div>
 </form></dialog>
 
+<dialog id="de"><form id="fe" method="dialog">
+  <div class="grab"></div>
+  <div class="sheet-h"><h2 id="de-h">Edit exercise</h2><button class="x" value="cancel" formnovalidate aria-label="Close">✕</button></div>
+  <label>Name<input class="f" name="name" maxlength="80"></label>
+  <label>Sets and reps<input class="f" name="rx" maxlength="40" placeholder="4x8"></label>
+  <div class="acts"><button class="btn pri" value="save">Save</button><button class="btn danger" type="button" id="de-del">Remove</button></div>
+</form></dialog>
+
 <input type="file" id="photo" accept="image/*" hidden>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="/config.js"></script>
-<script src="/app.js?v=10"></script>
+<script src="/app.js?v=11"></script>
 </body>
 </html>

@@ -54,14 +54,43 @@ function parse(text){
   }
   return out;
 }
-function fmt(w){
-  const p=parse(w.exercises);let h='';
+function fmt(w,home){
+  const p=parse(w.exercises);let h='';const id=esc(w.id);
+  const ed=(k,a,b)=>canWrite?` data-ei="${id}|${k}|${a}|${b}" role="button" tabindex="0"`:'';
   if(p.extra.length)h+=`<p class="meta">${p.extra.map(esc).join('<br>')}</p>`;
-  if(p.warm.length)h+=`<h4>Warm-up</h4><div class="blks">${p.warm.map((x,i)=>`<div class="blk wb"><div class="num">${i+1}</div><div><div class="ex"><span class="n">${esc(x.name)}</span><span class="rx">${esc(x.rx)}</span></div></div></div>`).join('')}</div>`;
-  if(p.blocks.length)h+=`<h4>Workout</h4><div class="blks">`+p.blocks.map(b=>`<div class="blk"><div class="num">${esc(b.n)}</div><div>${b.items.length>1?`<div class="ss">${b.items.length===2?'Superset':'Circuit'}</div>`:''}${b.items.map(x=>`<div class="ex"><span>${b.items.length>1?`<span class="l">${esc(x.l)}</span>`:''}<span class="n">${esc(x.name)}</span></span><span class="rx">${esc(x.rx)}</span></div>`).join('')}</div></div>`).join('')+'</div>';
+  if(p.warm.length)h+=`<h4>Warm-up</h4><div class="blks">${p.warm.map((x,i)=>`<div class="blk wb"><div class="num">${i+1}</div><div><div class="ex"${ed('w',i,0)}><span class="n">${esc(x.name)}</span><span class="rx">${esc(x.rx)}</span></div></div></div>`).join('')}</div>`;
+  if(p.blocks.length)h+=`<h4>Workout</h4><div class="blks">`+p.blocks.map((b,bi)=>`<div class="blk"><div class="num">${esc(b.n)}</div><div>${b.items.length>1?`<div class="ss">${b.items.length===2?'Superset':'Circuit'}</div>`:''}${b.items.map((x,ii)=>`<div class="ex"${ed('b',bi,ii)}><span>${b.items.length>1?`<span class="l">${esc(x.l)}</span>`:''}<span class="n">${esc(x.name)}</span></span><span class="rx">${esc(x.rx)}</span></div>`).join('')}</div></div>`).join('')+'</div>';
   if(!p.warm.length&&!p.blocks.length&&w.exercises)h=`<p class="raw">${esc(w.exercises)}</p>`;
+  if(home&&canWrite&&w.id)h+=`<button class="btn sm" data-ew="${id}" style="margin-top:14px">Edit workout name, tags or text</button>`;
   return h;
 }
+function serialize(p){
+  const line=x=>x.rx?`${x.name} - ${x.rx}`:x.name;const out=[];
+  if(p.title)out.push(p.title,'');
+  if(p.extra.length)out.push(...p.extra,'');
+  if(p.warm.length)out.push(...p.warm.map(x=>'- '+line(x)),'');
+  for(const b of p.blocks){out.push(...b.items.map((x,i)=>(i?x.l:b.n)+'). '+line(x)),'')}
+  return out.join('\n').trim();
+}
+let editEx=null;
+function openEx(key){
+  const [wid,k,a,b]=key.split('|');const w=wById(wid);if(!w)return;const p=parse(w.exercises);
+  const it=k==='w'?p.warm[+a]:p.blocks[+a]?.items[+b];if(!it)return;
+  editEx={w,p,k,a:+a,b:+b};const f=$('#fe');f.name.value=it.name;f.rx.value=it.rx;
+  $('#de-h').textContent=k==='w'?'Edit warm-up move':'Edit exercise';arm2(false);$('#de').showModal();
+}
+function arm2(on){const b=$('#de-del');b.dataset.armed=on?'1':'';b.textContent=on?'Tap again to remove':'Remove'}
+async function saveEx(remove){
+  const {w,p,k,a,b}=editEx;const f=$('#fe');
+  if(k==='w'){if(remove)p.warm.splice(a,1);else p.warm[a]={name:f.name.value.trim(),rx:f.rx.value.trim()}}
+  else{const items=p.blocks[a].items;if(remove){items.splice(b,1);if(!items.length)p.blocks.splice(a,1);else items.forEach((x,i)=>x.l='ABCDEFGH'[i])}else items[b]={...items[b],name:f.name.value.trim(),rx:f.rx.value.trim()}}
+  const exercises=serialize(p);
+  const {data,error}=await sb.from('workouts').update({exercises,updated_at:new Date().toISOString()}).eq('id',w.id).select().single();
+  if(error)return oops(error);W=[...W.filter(x=>x.id!==data.id),data];renderAll();$('#de').close();toast(remove?'Removed':'Saved');
+}
+$('#fe').addEventListener('submit',e=>{if(e.submitter?.value!=='save')return;e.preventDefault();if(!$('#fe').name.value.trim())return $('#fe').name.focus();saveEx(false)});
+$('#de-del').addEventListener('click',()=>{if(!$('#de-del').dataset.armed)return arm2(true);saveEx(true)});
+document.addEventListener('click',e=>{const r=e.target.closest('[data-ei]');if(r){e.preventDefault();e.stopPropagation();tap();openEx(r.dataset.ei)}},true);
 function groupText(s){const w=wById(s.workout_id);let t=`${rel(s.date)} ${ftime(s.time)} @ ${s.location}`;if(s.note)t+=`\n${s.note}`;if(w)t+=`\n\n${w.exercises||w.title}`;return t}
 
 const PIN='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>';
@@ -78,14 +107,14 @@ function renderHome(){
     const dy=dayOf(today()),byNew=[...W].sort((a,b)=>created(b)-created(a)),w=byNew.find(x=>(x.days||[]).includes(dy))||byNew[0];
     let h=`<div class="pills"><button class="pill" data-ns="${esc(w?.id||'')}">${PIN}<span>Set location</span></button><button class="pill" data-ns="${esc(w?.id||'')}">${CLK}<span>Set day & time</span></button></div>`;
     h+=`<div class="eyebrow">${w?'Not scheduled yet. Tap a pill to set it.':''}</div>`;
-    h+=w?`${fmt(w)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<div class="empty" style="margin-top:10px"><b>No workouts yet</b>Tap + to paste the first one.</div>`;
+    h+=w?`${fmt(w,1)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<div class="empty" style="margin-top:10px"><b>No workouts yet</b>Tap + to paste the first one.</div>`;
     el.innerHTML=h;return}
   const w=wById(n.workout_id),addr=addrOf(n);
   const locPill=addr?`<a class="pill" href="${maps(addr)}" target="_blank" rel="noopener">${PIN}<span>${esc(n.location)}</span></a>`:`<span class="pill">${PIN}<span>${esc(n.location)}</span></span>`;
   let h=`<div class="pills">${locPill}<button class="pill" ${canWrite?`data-es="${esc(n.id)}"`:'tabindex="-1" style="cursor:default"'}>${CLK}<span>${esc(rel(n.date))} · ${esc(ftime(n.time))}</span></button></div>`;
   const cd=countdown(n);
   h+=`<div class="eyebrow" id="cd">${cd?`<span class="live"></span><span>${esc(cd)}</span>`:''}</div>`;
-  h+=w?`${fmt(w)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<div class="empty" style="margin-top:20px"><b>Workout TBA</b>The workout hasn't been posted yet.</div>`;
+  h+=w?`${fmt(w,1)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<div class="empty" style="margin-top:20px"><b>Workout TBA</b>The workout hasn't been posted yet.</div>`;
   if(n.note)h+=`<p class="note">${esc(n.note)}</p>`;
   h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button><button class="btn sm w" data-es="${esc(n.id)}">Edit lift</button></div>`;
   const rest=up.slice(1,6);
