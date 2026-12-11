@@ -76,14 +76,14 @@ function renderHome(){
     const dy=dayOf(today()),byNew=[...W].sort((a,b)=>created(b)-created(a)),w=byNew.find(x=>(x.days||[]).includes(dy))||byNew[0];
     let h=`<div class="pills"><button class="pill" data-ns="${esc(w?.id||'')}">${PIN}<span>Set location</span></button><button class="pill" data-ns="${esc(w?.id||'')}">${CLK}<span>Set day & time</span></button></div>`;
     h+=`<div class="eyebrow">${w?'Not scheduled yet. Tap a pill to set it.':''}</div>`;
-    h+=w?`<h1 class="day">${esc(w.title)}</h1>${fmt(w)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<div class="empty" style="margin-top:10px"><b>No workouts yet</b>Tap + to paste the first one.</div>`;
+    h+=w?`${fmt(w)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<div class="empty" style="margin-top:10px"><b>No workouts yet</b>Tap + to paste the first one.</div>`;
     el.innerHTML=h;return}
   const w=wById(n.workout_id),addr=addrOf(n);
   const locPill=addr?`<a class="pill" href="${maps(addr)}" target="_blank" rel="noopener">${PIN}<span>${esc(n.location)}</span></a>`:`<span class="pill">${PIN}<span>${esc(n.location)}</span></span>`;
   let h=`<div class="pills">${locPill}<button class="pill" ${canWrite?`data-es="${esc(n.id)}"`:'tabindex="-1" style="cursor:default"'}>${CLK}<span>${esc(rel(n.date))} · ${esc(ftime(n.time))}</span></button></div>`;
   const cd=countdown(n);
   h+=`<div class="eyebrow" id="cd">${cd?`<span class="live"></span><span>${esc(cd)}</span>`:''}</div>`;
-  h+=w?`<h1 class="day">${esc(w.title)}</h1>${fmt(w)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<h1 class="day">Workout TBA</h1><p class="meta" style="margin-top:10px">The workout hasn't been posted yet.</p>`;
+  h+=w?`${fmt(w)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<div class="empty" style="margin-top:20px"><b>Workout TBA</b>The workout hasn't been posted yet.</div>`;
   if(n.note)h+=`<p class="note">${esc(n.note)}</p>`;
   h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button><button class="btn sm w" data-es="${esc(n.id)}">Edit lift</button></div>`;
   const rest=up.slice(1,6);
