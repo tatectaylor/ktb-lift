@@ -99,26 +99,27 @@ const CHEV='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="
 
 // ---------- render ----------
 function noGroup(){return `<div class="empty" style="margin-top:30px"><b>Join your crew</b>Create a group and invite your friends, or join one with an invite code.<div class="acts" style="margin-top:18px"><button class="btn pri" data-act="newgroup">Create a group</button><button class="btn" data-act="joingroup">Join with a code</button></div></div>`}
+let locOpen=false,attachTo=null;
+function locPanel(n,w){
+  if(!locOpen)return '';
+  const cur=n?.location;const addr=n?addrOf(n):'';
+  return `<div class="fpanel">${L.map(l=>`<button class="chip" data-hloc="${esc(l.name)}" aria-pressed="${l.name===cur}">${esc(l.name)}</button>`).join('')}${canWrite?`<button class="chip" data-act="newloc" data-wid="${esc(w?.id||'')}">+ New</button>`:''}${addr?`<a class="chip" href="${maps(addr)}" target="_blank" rel="noopener">Open in Maps</a>`:''}</div>`;
+}
 function renderHome(){
   const el=$('#v-home');if(!loaded)return;
   if(!gid){el.innerHTML=noGroup();return}
-  const up=upcoming(),n=up[0];
-  if(!n){
-    const dy=dayOf(today()),byNew=[...W].sort((a,b)=>created(b)-created(a)),w=byNew.find(x=>(x.days||[]).includes(dy))||byNew[0];
-    let h=`<div class="pills"><button class="pill" data-ns="${esc(w?.id||'')}">${PIN}<span>Set location</span></button><button class="pill" data-ns="${esc(w?.id||'')}">${CLK}<span>Set day & time</span></button></div>`;
-    h+=`<div class="eyebrow">${w?'Not scheduled yet. Tap a pill to set it.':''}</div>`;
-    h+=w?`${fmt(w,1)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<div class="empty" style="margin-top:10px"><b>No workouts yet</b>Tap + to paste the first one.</div>`;
-    el.innerHTML=h;return}
-  const w=wById(n.workout_id),addr=addrOf(n);
-  const locPill=addr?`<a class="pill" href="${maps(addr)}" target="_blank" rel="noopener">${PIN}<span>${esc(n.location)}</span></a>`:`<span class="pill">${PIN}<span>${esc(n.location)}</span></span>`;
-  let h=`<div class="pills">${locPill}<button class="pill" ${canWrite?`data-es="${esc(n.id)}"`:'tabindex="-1" style="cursor:default"'}>${CLK}<span>${esc(rel(n.date))} · ${esc(ftime(n.time))}</span></button></div>`;
-  const cd=countdown(n);
-  h+=`<div class="eyebrow" id="cd">${cd?`<span class="live"></span><span>${esc(cd)}</span>`:''}</div>`;
-  h+=w?`${fmt(w,1)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<div class="empty" style="margin-top:20px"><b>Workout TBA</b>The workout hasn't been posted yet.</div>`;
-  if(n.note)h+=`<p class="note">${esc(n.note)}</p>`;
-  h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button><button class="btn sm w" data-es="${esc(n.id)}">Edit lift</button></div>`;
-  const rest=up.slice(1,6);
-  if(rest.length)h+=`<h2 class="sec">Coming up</h2>`+rest.map(s=>{const x=wById(s.workout_id);return `<div class="card up"><div><h3>${esc(x?x.title:'Workout TBA')}</h3><div class="meta" style="margin-top:4px">${esc(rel(s.date))} · ${esc(ftime(s.time))} · ${esc(s.location)}</div></div><button class="btn sm w" data-es="${esc(s.id)}">Edit</button></div>`}).join('');
+  const n=upcoming()[0];
+  const dy=dayOf(today()),byNew=[...W].sort((a,b)=>created(b)-created(a));
+  const w=n?wById(n.workout_id):(byNew.find(x=>(x.days||[]).includes(dy))||byNew[0]);
+  const locBtn=`<button class="pill" data-act="locsel" aria-expanded="${locOpen}">${PIN}<span>${esc(n?n.location:'Location')}</span>${CHEV}</button>`;
+  const timeBtn=n?`<button class="pill" ${canWrite?`data-es="${esc(n.id)}"`:'tabindex="-1" style="cursor:default"'}>${CLK}<span>${esc(rel(n.date))} · ${esc(ftime(n.time))}</span></button>`:`<button class="pill" data-ns="${esc(w?.id||'')}">${CLK}<span>Set day & time</span></button>`;
+  let h=`<div class="pills">${locBtn}${timeBtn}</div>${locPanel(n,w)}`;
+  const cd=n?countdown(n):'';
+  h+=`<div class="eyebrow" id="cd">${cd?`<span class="live"></span><span>${esc(cd)}</span>`:n?'':(w?'Not scheduled yet. Tap a pill to set it.':'')}</div>`;
+  const add=canWrite?`<div class="acts" style="margin-top:16px"><button class="btn pri" data-act="addworkout"${n?` data-attach="${esc(n.id)}"`:''}>+ Paste or type the workout</button></div>`:'';
+  h+=w?`${fmt(w,1)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:`<div class="empty" style="margin-top:20px"><b>Workout TBA</b>${canWrite?'Paste the group text or type it out.':"The workout hasn't been posted yet."}${add}</div>`;
+  if(n?.note)h+=`<p class="note">${esc(n.note)}</p>`;
+  if(n)h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button><button class="btn sm w" data-es="${esc(n.id)}">Edit lift</button></div>`;
   el.innerHTML=h;
 }
 setInterval(()=>{const c=$('#cd');if(!c||view!=='home')return;const t=countdown(upcoming()[0]);c.innerHTML=t?`<span class="live"></span><span>${esc(t)}</span>`:''},30000);
@@ -249,7 +250,7 @@ const drawDays=()=>$('#pd').innerHTML=DAYS.map(m=>`<button type="button" class="
 $('#pm').addEventListener('click',e=>{const b=e.target.closest('[data-pm]');if(!b)return;const m=b.dataset.pm;pickM.has(m)?pickM.delete(m):pickM.add(m);drawPicks()});
 $('#pd').addEventListener('click',e=>{const b=e.target.closest('[data-pd]');if(!b)return;const m=b.dataset.pd;pickD.has(m)?pickD.delete(m):pickD.add(m);drawDays()});
 $('#fw').type.addEventListener('change',e=>{const d=DEF_DAYS[e.target.value],cur=DAYS.filter(y=>pickD.has(y)).join();if(d&&(!pickD.size||Object.values(DEF_DAYS).some(x=>x.join()===cur))){pickD=new Set(d);drawDays()}});
-function openW(w){editW=w||null;const f=$('#fw');f.reset();$('#dw-h').textContent=w?'Edit workout':'New workout';
+function openW(w,attach){editW=w||null;attachTo=attach||null;const f=$('#fw');f.reset();$('#dw-h').textContent=w?'Edit workout':'New workout';
   f.title.value=w?.title||'';f.type.value=w?.type||'Full body lift';f.intensity.value=w?.intensity||'Moderate';f.exercises.value=w?.exercises||'';f.notes.value=w?.notes||'';
   pickM=new Set(w?.muscles||[]);drawPicks();pickD=new Set(w?w.days||[]:DEF_DAYS['Full body lift']);drawDays();
   $('#dw-del').hidden=!w;arm($('#dw-del'),false);$('#dw').showModal()}
@@ -260,7 +261,8 @@ $('#fw').addEventListener('submit',async e=>{
   try{const q=editW?sb.from('workouts').update(row).eq('id',editW.id):sb.from('workouts').insert(row);
     const {data,error}=await q.select().single();if(error)throw error;
     W=[...W.filter(w=>w.id!==data.id),data];renderAll();$('#dw').close();toast('Workout saved');
-    if(!editW)setTimeout(()=>openS(null,data.id),250)}catch(err){oops(err)}
+    if(!editW&&attachTo){const {data:sd,error:se}=await sb.from('sessions').update({workout_id:data.id,updated_at:new Date().toISOString()}).eq('id',attachTo).select().single();if(se)throw se;S=[...S.filter(x=>x.id!==sd.id),{...sd,time:String(sd.time).slice(0,5)}];attachTo=null;renderAll();toast('Workout posted')}
+    else if(!editW)setTimeout(()=>openS(null,data.id),250)}catch(err){oops(err)}
 });
 
 // ---------- lift sheet + locations ----------
@@ -273,12 +275,14 @@ function fillWorkouts(){const f=$('#fs'),cur=f.workout.value,dy=f.date.value?day
   const o=w=>`<option value="${esc(w.id)}">${esc(w.title)}${w.type?' · '+esc(w.type):''}</option>`;
   f.workout.innerHTML='<option value="">Workout TBA</option>'+(fit.length?`<optgroup label="${esc(FULL[dy])} workouts">${fit.map(o).join('')}</optgroup><optgroup label="Other workouts">${rest.map(o).join('')}</optgroup>`:all.map(o).join(''));
   if(cur)f.workout.value=cur}
-$('#fs').date.addEventListener('change',fillWorkouts);
+function drawQD(){const f=$('#fs'),cur=f.date.value;const out=[];for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);const k=ymd(d);out.push(`<button type="button" class="chip" data-qd="${k}" aria-pressed="${k===cur}">${i===0?'Today':i===1?'Tomorrow':DAYS[(d.getDay()+6)%7]+' '+d.getDate()}</button>`)}$('#qd').innerHTML=out.join('')}
+$('#qd').addEventListener('click',e=>{const b=e.target.closest('[data-qd]');if(!b)return;tap();$('#fs').date.value=b.dataset.qd;fillWorkouts();drawQD()});
+$('#fs').date.addEventListener('change',()=>{fillWorkouts();drawQD()});
 function openS(s,wid){editS=s||null;const f=$('#fs');f.reset();$('#ds-h').textContent=s?'Edit lift':'Set the lift';
   const last=[...S].sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)))[0];
   let date=s?.date||today();const ww=!s&&wid&&wById(wid);
   if(ww&&(ww.days||[]).length){for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);if(ww.days.includes(dayOf(ymd(d)))){date=ymd(d);break}}}
-  f.date.value=date;fillWorkouts();
+  f.date.value=date;fillWorkouts();drawQD();
   f.time.value=s?.time||last?.time||'17:30';f.workout.value=s?.workout_id||wid||'';f.note.value=s?.note||'';
   selLoc=s?.location||last?.location||L[0]?.name||null;$('#nl').hidden=true;$('#lp').classList.remove('managing');$('#mng').textContent='Edit';drawLocs();
   $('#ds-del').hidden=!s;arm($('#ds-del'),false);$('#ds').showModal()}
@@ -350,7 +354,9 @@ document.addEventListener('click',async e=>{
   if(t.id==='ava')return $('#photo').click();
   if(d.act){const a=d.act;
     if(a==='editme')return openM();
-    if(a==='addworkout')return openW();
+    if(a==='addworkout')return openW(null,d.attach);
+    if(a==='locsel'){tap();locOpen=!locOpen;return renderHome()}
+    if(a==='newloc'){locOpen=false;const n=upcoming()[0];if(n)openS(n);else openS(null,d.wid);$('#nl').hidden=false;setTimeout(()=>$('#nl-name').focus(),300);return renderHome()}
     if(a==='newgroup'){$('#fg').reset();return $('#dg').showModal()}
     if(a==='joingroup'){$('#fj').reset();return $('#dj').showModal()}
     if(a==='invite')return invite();
@@ -362,6 +368,11 @@ document.addEventListener('click',async e=>{
       await loadGroups();await selectGroup(G[0]?.id||null);return toast('You left the group')}
     return;
   }
+  if(d.hloc!==undefined){tap();locOpen=false;const n=upcoming()[0];
+    if(!n){renderHome();const w=[...W].sort((a,b)=>created(b)-created(a))[0];openS(null,w?.id);selLoc=d.hloc;drawLocs();return}
+    if(!canWrite)return renderHome();
+    const {data,error}=await sb.from('sessions').update({location:d.hloc,address:(L.find(l=>l.name===d.hloc)||{}).address||'',updated_at:new Date().toISOString()}).eq('id',n.id).select().single();
+    if(error)return oops(error);S=[...S.filter(x=>x.id!==data.id),{...data,time:String(data.time).slice(0,5)}];renderAll();return toast('Location set to '+d.hloc)}
   if(d.gsel){tap();armed=null;loaded=false;renderMe();await selectGroup(d.gsel);return}
   if(d.role){const m=M.find(x=>x.user_id===d.role);const {error}=await sb.from('group_members').update({role:m.role==='leader'?'member':'leader'}).eq('group_id',gid).eq('user_id',d.role);if(error)return oops(error);await loadMembers();renderMe();return}
   if(d.kick){if(armed!==d.kick){armed=d.kick;return renderMe()}armed=null;const {error}=await sb.from('group_members').delete().eq('group_id',gid).eq('user_id',d.kick);if(error)return oops(error);await loadMembers();renderMe();return toast('Removed from the group')}
@@ -376,7 +387,7 @@ document.addEventListener('click',async e=>{
   else if(d.ns!==undefined){e.preventDefault();openS(null,d.ns)}
   else if(d.copy){const s=S.find(x=>x.id===d.copy);try{await navigator.clipboard.writeText(groupText(s));toast('Copied for the group chat')}catch(err){toast('Copy was blocked on this device')}}
 });
-$('#fab').addEventListener('click',()=>{tap();if(!gid){toast('First, create your group');$('#fg').reset();return $('#dg').showModal()}openW()});
+$('#fab').addEventListener('click',()=>{tap();if(!gid){toast('First, create your group');$('#fg').reset();return $('#dg').showModal()}const n=upcoming()[0];openW(null,view==='home'&&n&&!n.workout_id?n.id:null)});
 $('#q').addEventListener('input',e=>{filt.q=e.target.value;renderWorkouts()});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&gid&&me){try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations()]);renderAll()}catch(e){}}});
 

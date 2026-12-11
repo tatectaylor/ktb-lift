@@ -213,6 +213,13 @@ dialog .f{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14)}
 .fpill.set{background:#fff!important;color:#000;border-color:#fff!important}
 .fpanel{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding:12px;border-radius:18px;animation:in .25s var(--ease)}
 .fpanel .chip{height:34px;color:var(--ink)}
+.fpanel .chip[aria-pressed=true]{color:#000}
+.dt{display:grid;gap:10px}
+.dtrow{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.dtl{font-weight:600;font-size:14px;color:var(--mute)}
+.dtrow .f{height:44px;text-align:left;-webkit-appearance:none;appearance:none}
+#qd{margin:-2px 0 4px}
+.pill svg:last-child{margin-left:-2px}
 </style>
 </head>
 <body>
@@ -270,9 +277,10 @@ dialog .f{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14)}
 <dialog id="ds"><form id="fs" method="dialog">
   <div class="grab"></div>
   <div class="sheet-h"><h2 id="ds-h">Set the lift</h2><button class="x" value="cancel" formnovalidate aria-label="Close">✕</button></div>
-  <div class="two">
-    <label>Date<input class="f" name="date" type="date" required></label>
-    <label>Time<input class="f" name="time" type="time" required></label>
+  <div class="dt">
+    <div class="dtrow"><span class="dtl">Date</span><input class="f" name="date" type="date" required aria-label="Date"></div>
+    <div class="picks" id="qd"></div>
+    <div class="dtrow"><span class="dtl">Time</span><input class="f" name="time" type="time" required aria-label="Time"></div>
   </div>
   <div class="lbl">Location <button type="button" id="mng">Edit</button></div>
   <div class="picks" id="lp"></div>
@@ -324,6 +332,6 @@ dialog .f{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14)}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="/config.js"></script>
-<script src="/app.js?v=11"></script>
+<script src="/app.js?v=12"></script>
 </body>
 </html>
