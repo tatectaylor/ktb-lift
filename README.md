@@ -14,10 +14,12 @@ It's a plain static web app (no build step) backed by Supabase for logins, the d
 ## One-time setup
 
 1. **Supabase.** Create a project at supabase.com. Open SQL Editor, paste all of `supabase/schema.sql`, and press Run.
-2. **Email sign-ups.** Go to Authentication › Sign In / Providers › Email. Either keep "Confirm email" on, which means new people click a link in an email once, or turn it off for the fastest sign-up. Under Authentication › URL Configuration, set Site URL to your Vercel address once you have it.
+2. **No-login access.** Go to Authentication › Sign In / Providers and turn on **Allow anonymous sign-ins**. People just type their name; their phone remembers them.
 3. **Keys.** Go to Project Settings › API. Copy the Project URL and the anon public key into `config.js`.
 4. **Deploy.** In Vercel, choose Add New › Project, then import this GitHub repo. There is no framework and no build command, so click Deploy. Each push to `main` redeploys.
-5. **Your crew.** Open the site, create an account, then go to Me › Create group. Tap Invite and send the link to the group chat. Anyone who opens it and signs up joins automatically.
+5. **Your crew.** Open the site, type your name, then go to Me › Create group. Tap Invite and send the link to the group chat. Anyone who opens it and types their name joins automatically. Make at least two leaders, so the group is never stuck if a leader changes phones.
+
+No login means each phone is its own identity. Deleting the app, clearing Safari data or switching phones makes you a new person: rejoin with the invite code, and have a leader re-promote you if needed. On iPhone, Safari and the home-screen app keep separate storage, so add it to the home screen first and join from there.
 
 ## Install on a phone
 

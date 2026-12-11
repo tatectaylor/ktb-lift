@@ -174,15 +174,15 @@ select.f{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg xml
 
 <div id="auth" class="gate" hidden><div class="gbox">
   <img src="/icons/icon-192.png" alt="" class="glogo">
-  <h1 id="au-h">Sign in</h1>
+  <h1>KTB Lift</h1>
   <p class="meta" id="au-sub">The crew's lift of the day.</p>
   <form id="fa" class="gform">
-    <input class="f" name="email" type="email" autocomplete="email" placeholder="Email" required>
-    <input class="f" name="password" type="password" autocomplete="current-password" placeholder="Password" minlength="6" required>
-    <button class="btn pri" id="au-go">Sign in</button>
+    <input class="f" name="name" maxlength="40" autocomplete="given-name" placeholder="Your name" required>
+    <input class="f code" name="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Invite code (optional)">
+    <button class="btn pri" id="au-go">Get started</button>
     <p class="meta" id="au-msg" style="margin:0;min-height:1.5em"></p>
   </form>
-  <button class="btn ghost" id="au-sw">New here? Create an account</button>
+  <p class="meta" id="au-tip" style="font-size:13px" hidden>Tip: add this to your home screen first (Share, then Add to Home Screen), then open it from there.</p>
 </div></div>
 
 <main id="app" hidden>

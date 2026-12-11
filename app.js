@@ -132,8 +132,7 @@ function renderMe(){
     }
   }
   h+=`<div class="two" style="margin-top:12px"><button class="btn" data-act="newgroup">+ Create group</button><button class="btn" data-act="joingroup">Join with code</button></div>
-  <div class="acts" style="margin-top:30px"><button class="btn ghost" data-act="signout">Sign out</button></div>
-  <p class="meta" style="font-size:12px;text-align:center;color:var(--dim)">${esc(me?.email||'')}</p>`;
+  <p class="meta" style="font-size:12px;text-align:center;color:var(--dim);margin-top:28px">No login needed: this phone remembers you. If you delete the app or switch phones, rejoin with your group's invite code.</p>`;
   el.innerHTML=h;
 }
 function renderAll(){renderHome();renderWorkouts();renderMe();document.body.classList.toggle('ro',!canWrite)}
@@ -179,6 +178,7 @@ async function boot(){
   let tab=store.get('ktb-tab')||'home';show(['home','workouts','me'].includes(tab)?tab:'home');
   try{
     const {data}=await sb.from('profiles').select('*').eq('id',me.id).maybeSingle();P=data||{};
+    const pend=store.get('ktb-name');if(pend&&!P.name){const r=await sb.from('profiles').update({name:pend}).eq('id',me.id).select().single();if(r.data)P=r.data}store.set('ktb-name',null);
     const code=store.get('ktb-join');
     if(code){store.set('ktb-join',null);try{const {data:g,error}=await sb.rpc('join_group',{code});if(error)throw error;store.set('ktb-group',g);toast('You joined the group')}catch(e){oops(e,"Couldn't join that group")}}
     await loadGroups();
@@ -189,21 +189,19 @@ async function boot(){
 }
 
 // ---------- auth ----------
-let signup=false;
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 function showAuth(){
   $('#app').hidden=true;$('#tabs').hidden=true;$('#fab').hidden=true;$('#auth').hidden=false;
-  if(store.get('ktb-join'))$('#au-sub').textContent="You've been invited to a crew. Sign in or create an account to join.";
+  const code=store.get('ktb-join');if(code){$('#fa').code.value=code;$('#au-sub').textContent="You've been invited to join a crew."}
+  $('#au-tip').hidden=standalone||!/iPhone|iPad|Android/i.test(navigator.userAgent);
 }
-$('#au-sw').addEventListener('click',()=>{signup=!signup;$('#au-h').textContent=signup?'Create account':'Sign in';$('#au-go').textContent=signup?'Create account':'Sign in';$('#au-sw').textContent=signup?'Have an account? Sign in':'New here? Create an account';$('#fa').password.autocomplete=signup?'new-password':'current-password';$('#au-msg').textContent=''});
 $('#fa').addEventListener('submit',async e=>{
-  e.preventDefault();const f=e.target,msg=$('#au-msg'),email=f.email.value.trim(),password=f.password.value;
-  $('#au-go').disabled=true;msg.textContent=signup?'Creating your account…':'Signing in…';
-  try{
-    if(signup){const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin}});if(error)throw error;
-      if(!data.session){msg.textContent='Check your email to confirm, then come back and sign in.';signup=true;$('#au-sw').click()}}
-    else{const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error}
-  }catch(err){msg.textContent=err.message||'That did not work. Try again.'}
-  $('#au-go').disabled=false;
+  e.preventDefault();const f=e.target,msg=$('#au-msg'),name=f.name.value.trim(),code=f.code.value.trim().toUpperCase();
+  if(!name)return f.name.focus();
+  $('#au-go').disabled=true;msg.textContent='Setting you up…';
+  store.set('ktb-name',name);if(code)store.set('ktb-join',code);
+  try{const {error}=await sb.auth.signInAnonymously();if(error)throw error}
+  catch(err){msg.textContent=/anonymous/i.test(err.message||'')?'Sign-ups are switched off right now. Ask Tate.':(err.message||'That did not work. Try again.');$('#au-go').disabled=false}
 });
 
 // ---------- workout sheet ----------
@@ -326,7 +324,6 @@ document.addEventListener('click',async e=>{
       const leaders=M.filter(m=>m.role==='leader');if(group()?.role==='leader'&&leaders.length===1&&M.length>1)return toast('Make someone else a leader first'),renderMe();
       const {error}=await sb.from('group_members').delete().eq('group_id',gid).eq('user_id',me.id);if(error)return oops(error);
       await loadGroups();await selectGroup(G[0]?.id||null);return toast('You left the group')}
-    if(a==='signout'){if(chan)sb.removeChannel(chan);await sb.auth.signOut();location.reload();return}
     return;
   }
   if(d.gsel){tap();armed=null;loaded=false;renderMe();await selectGroup(d.gsel);return}
