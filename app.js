@@ -425,9 +425,9 @@ document.addEventListener('click',async e=>{
   else if(d.copy){const s=S.find(x=>x.id===d.copy);try{await navigator.clipboard.writeText(groupText(s));toast('Copied for the group chat')}catch(err){toast('Copy was blocked on this device')}}
 });
 $('#fab').addEventListener('click',()=>{tap();if(!gid){toast('First, create your group');$('#fg').reset();return $('#dg').showModal()}const n=dayS();if(view==='home'&&!(n&&n.workout_id)&&canWrite){tbaOpen=true;renderHome();window.scrollTo(0,0);return setTimeout(()=>$('#tba-t')?.focus({preventScroll:true}),50)}openW(null)});
-{let sx=0,sy=0,ok=false;const v=$('#v-home');
-  v.addEventListener('touchstart',e=>{const t=e.touches[0];ok=e.touches.length===1&&!e.target.closest('textarea,input,.fpanel');sx=t.clientX;sy=t.clientY},{passive:true});
-  v.addEventListener('touchend',e=>{if(!ok||!gid)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)goDay(shift(hd,dx<0?1:-1),dx<0?1:-1)},{passive:true})}
+{let sx=0,sy=0,ok=false;
+  document.addEventListener('touchstart',e=>{const t=e.touches[0];ok=view==='home'&&e.touches.length===1&&!e.target.closest('textarea,input,select,.fpanel,dialog,.tabs,#auth');sx=t.clientX;sy=t.clientY},{passive:true});
+  document.addEventListener('touchend',e=>{if(!ok||!gid||view!=='home'||document.querySelector('dialog[open]'))return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)goDay(shift(hd,dx<0?1:-1),dx<0?1:-1)},{passive:true})}
 document.addEventListener('input',e=>{if(e.target.id==='tba-t')tbaText=e.target.value});
 $('#q').addEventListener('input',e=>{filt.q=e.target.value;renderWorkouts()});
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&gid&&me){try{await Promise.all([loaders.workouts(),loaders.sessions(),loaders.locations()]);renderAll()}catch(e){}}});
