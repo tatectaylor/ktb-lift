@@ -40,13 +40,15 @@ function oops(err,fallback){console.error(err);const m=String(err?.message||'');
 // ---------- workout text parser ----------
 function parse(text){
   const out={title:'',warm:[],blocks:[],extra:[]};let last=null,cur=null;
-  const split=t=>{const i=t.lastIndexOf(' - ');return i>0?{name:t.slice(0,i).trim(),rx:t.slice(i+3).trim()}:{name:t,rx:''}};
+  const split=t=>{const m=[...t.matchAll(/\s+[-\u2010-\u2015\u2212:]\s+/g)].pop();return m&&m.index>0?{name:t.slice(0,m.index).trim(),rx:t.slice(m.index+m[0].length).trim()}:{name:t,rx:''}};
   for(const raw of String(text||'').split('\n')){
     const t=raw.trim();if(!t)continue;let m;
-    if(m=t.match(/^[-–•*]\s*(.+)$/)){last=split(m[1]);out.warm.push(last)}
+    if(m=t.match(/^[-\u2010-\u2015\u2212\u2043\u2022\u00b7\u25cf\u25e6\u25aa*~>]+\s*(.+)$/)){last=split(m[1]);out.warm.push(last)}
     else if(m=t.match(/^(\d+)\s*[).:]+\s*\.?\s*(.+)$/)){last={l:'A',...split(m[2])};cur={n:m[1],items:[last]};out.blocks.push(cur)}
     else if(cur&&(m=t.match(/^([A-Za-z])\s*[).:]+\s*\.?\s*(.+)$/))){last={l:m[1].toUpperCase(),...split(m[2])};cur.items.push(last)}
     else if(!out.title&&!out.warm.length&&!out.blocks.length)out.title=t;
+    else if(!out.blocks.length&&/^warm[- ]?up:?$/i.test(t)){}
+    else if(!out.blocks.length){last=split(t);out.warm.push(last)}
     else if(last){const j=(last.rx?last.name+' - '+last.rx:last.name)+' '+t;Object.assign(last,split(j.replace(/\s+/g,' ')))}
     else out.extra.push(t);
   }
