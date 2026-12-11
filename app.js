@@ -92,11 +92,13 @@ function renderHome(){
 }
 setInterval(()=>{const c=$('#cd');if(!c||view!=='home')return;const t=countdown(upcoming()[0]);c.innerHTML=t?`<span class="live"></span><span>${esc(t)}</span>`:''},30000);
 
+let openF=null;
+const FILTERS=[['day','Day',DAYS,'fd'],['type','Type',TYPES,'ft'],['muscle','Muscle',MUSCLES,'fm'],['int','Intensity',INTS,'fi']];
 function chips(){
-  $('#f-day').innerHTML='<span class="lab">Day</span>'+DAYS.map(t=>`<button class="chip" data-fd="${t}" aria-pressed="${filt.day===t}">${t}</button>`).join('');
-  $('#f-type').innerHTML='<span class="lab">Type</span>'+TYPES.map(t=>`<button class="chip" data-ft="${t}" aria-pressed="${filt.type===t}">${t}</button>`).join('');
-  $('#f-muscle').innerHTML='<span class="lab">Muscle</span>'+MUSCLES.map(t=>`<button class="chip" data-fm="${t}" aria-pressed="${filt.muscle.has(t)}">${t}</button>`).join('');
-  $('#f-int').innerHTML='<span class="lab">Intensity</span>'+INTS.map(t=>`<button class="chip" data-fi="${t}" aria-pressed="${filt.int===t}">${t}</button>`).join('');
+  const val=k=>k==='muscle'?[...filt.muscle]:(filt[k]?[filt[k]]:[]);
+  $('#fp').innerHTML=FILTERS.map(([k,l])=>{const v=val(k);return `<button class="fpill ${v.length?'set':''}" data-fo="${k}" aria-expanded="${openF===k}">${v.length?esc(l+': '+(v.length>1?v.length+' picked':v[0])):l}${CHEV}</button>`}).join('');
+  const f=FILTERS.find(x=>x[0]===openF);const pan=$('#fpan');pan.hidden=!f;
+  if(f){const v=val(f[0]);pan.innerHTML=f[2].map(t=>`<button class="chip" data-${f[3]}="${t}" aria-pressed="${v.includes(t)}">${t}</button>`).join('')}
 }
 function renderWorkouts(){
   chips();const el=$('#wlist');if(!loaded){el.innerHTML='<div class="sk" style="height:76px;margin-bottom:10px"></div><div class="sk" style="height:76px"></div>';return}
@@ -332,11 +334,12 @@ document.addEventListener('click',async e=>{
   if(d.gsel){tap();armed=null;loaded=false;renderMe();await selectGroup(d.gsel);return}
   if(d.role){const m=M.find(x=>x.user_id===d.role);const {error}=await sb.from('group_members').update({role:m.role==='leader'?'member':'leader'}).eq('group_id',gid).eq('user_id',d.role);if(error)return oops(error);await loadMembers();renderMe();return}
   if(d.kick){if(armed!==d.kick){armed=d.kick;return renderMe()}armed=null;const {error}=await sb.from('group_members').delete().eq('group_id',gid).eq('user_id',d.kick);if(error)return oops(error);await loadMembers();renderMe();return toast('Removed from the group')}
-  if(d.fd!==undefined){tap();filt.day=filt.day===d.fd?null:d.fd;renderWorkouts()}
-  else if(d.ft!==undefined){tap();filt.type=filt.type===d.ft?null:d.ft;renderWorkouts()}
+  if(d.fo){tap();openF=openF===d.fo?null:d.fo;chips();return}
+  if(d.fd!==undefined){tap();filt.day=filt.day===d.fd?null:d.fd;openF=null;renderWorkouts()}
+  else if(d.ft!==undefined){tap();filt.type=filt.type===d.ft?null:d.ft;openF=null;renderWorkouts()}
   else if(d.fm!==undefined){tap();filt.muscle.has(d.fm)?filt.muscle.delete(d.fm):filt.muscle.add(d.fm);renderWorkouts()}
-  else if(d.fi!==undefined){tap();filt.int=filt.int===d.fi?null:d.fi;renderWorkouts()}
-  else if(d.clear!==undefined){filt.day=null;filt.type=null;filt.int=null;filt.muscle.clear();filt.q='';$('#q').value='';renderWorkouts()}
+  else if(d.fi!==undefined){tap();filt.int=filt.int===d.fi?null:d.fi;openF=null;renderWorkouts()}
+  else if(d.clear!==undefined){openF=null;filt.day=null;filt.type=null;filt.int=null;filt.muscle.clear();filt.q='';$('#q').value='';renderWorkouts()}
   else if(d.ew){e.preventDefault();openW(wById(d.ew))}
   else if(d.es){openS(S.find(s=>s.id===d.es))}
   else if(d.ns!==undefined){e.preventDefault();openS(null,d.ns)}

@@ -180,7 +180,7 @@ body::before{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none
  radial-gradient(38% 28% at 88% 38%,rgba(130,130,145,.5),transparent 70%),
  radial-gradient(42% 28% at 22% 72%,rgba(255,165,80,.3),transparent 70%),
  radial-gradient(38% 28% at 82% 94%,rgba(95,95,115,.55),transparent 70%);filter:blur(14px)}
-.pill,.wu,.blk,.card,.empty,.stat,.grow,.search,.chip,.btn:not(.pri):not(.danger),.raw,.codebox,.addw,.tabs div,.toast,dialog,.newloc{
+.pill,.wu,.blk,.card,.empty,.stat,.grow,.search,.chip,.btn:not(.pri):not(.danger),.raw,.codebox,.addw,.tabs div,.toast,dialog,.newloc,.fpanel,.fpill{
  background:linear-gradient(135deg,rgba(255,255,255,.15),rgba(255,255,255,.04) 45%,rgba(255,255,255,.08))!important;
  backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8);
  border:1px solid rgba(255,255,255,.2)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.32),inset 0 -1px 0 rgba(255,255,255,.05),0 8px 24px rgba(0,0,0,.3)}
@@ -204,6 +204,14 @@ dialog .f{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14)}
 .wb .num{font-size:24px;color:rgba(255,255,255,.55);text-shadow:none}
 .wb .n{font-size:15px}
 .wb .rx{font-size:18px;color:rgba(255,255,255,.85)}
+.fpills{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px -18px 0;padding:2px 18px}
+.fpills::-webkit-scrollbar{display:none}
+.fpill{flex:none;height:36px;padding:0 12px 0 14px;border-radius:99px;font-weight:600;font-size:14px;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
+.fpill svg{opacity:.6;transition:transform .2s var(--ease)}
+.fpill[aria-expanded=true] svg{transform:rotate(180deg)}
+.fpill.set{background:#fff!important;color:#000;border-color:#fff!important}
+.fpanel{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding:12px;border-radius:18px;animation:in .25s var(--ease)}
+.fpanel .chip{height:34px;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -228,10 +236,8 @@ dialog .f{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14)}
   <section id="v-workouts" hidden>
     <h1 class="title">Workouts</h1>
     <input class="search" id="q" type="search" placeholder="Search a lift, like RDL or dips" aria-label="Search workouts">
-    <div class="fl" id="f-day"></div>
-    <div class="fl" id="f-type"></div>
-    <div class="fl" id="f-muscle"></div>
-    <div class="fl" id="f-int"></div>
+    <div class="fpills" id="fp"></div>
+    <div class="fpanel" id="fpan" hidden></div>
     <div id="wlist" style="margin-top:18px"></div>
   </section>
   <section id="v-me" hidden></section>
