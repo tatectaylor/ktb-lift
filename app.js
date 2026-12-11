@@ -55,7 +55,7 @@ function parse(text){
 function fmt(w){
   const p=parse(w.exercises);let h='';
   if(p.extra.length)h+=`<p class="meta">${p.extra.map(esc).join('<br>')}</p>`;
-  if(p.warm.length)h+=`<h4>Warm-up</h4><ul class="wu">${p.warm.map(x=>`<li><span>${esc(x.name)}</span><b>${esc(x.rx)}</b></li>`).join('')}</ul>`;
+  if(p.warm.length)h+=`<h4>Warm-up</h4><div class="blks">${p.warm.map((x,i)=>`<div class="blk wb"><div class="num">${i+1}</div><div><div class="ex"><span class="n">${esc(x.name)}</span><span class="rx">${esc(x.rx)}</span></div></div></div>`).join('')}</div>`;
   if(p.blocks.length)h+=`<h4>Workout</h4><div class="blks">`+p.blocks.map(b=>`<div class="blk"><div class="num">${esc(b.n)}</div><div>${b.items.length>1?`<div class="ss">${b.items.length===2?'Superset':'Circuit'}</div>`:''}${b.items.map(x=>`<div class="ex"><span>${b.items.length>1?`<span class="l">${esc(x.l)}</span>`:''}<span class="n">${esc(x.name)}</span></span><span class="rx">${esc(x.rx)}</span></div>`).join('')}</div></div>`).join('')+'</div>';
   if(!p.warm.length&&!p.blocks.length&&w.exercises)h=`<p class="raw">${esc(w.exercises)}</p>`;
   return h;
