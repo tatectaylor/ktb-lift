@@ -149,12 +149,12 @@ function renderHome(){
   const cd=n&&cdOK?countdown(n):'';
   h+=`<div class="eyebrow" id="cd">${cd?`<span class="live"></span><span>${esc(cd)}</span>`:''}</div>`;
   const tba=!canWrite?`<div class="empty" style="margin-top:20px"><b>Workout TBA</b>The workout hasn't been posted yet.</div>`
-    :tbaOpen?`<div class="empty tba open" style="margin-top:20px"><b>${w?'Change workout':'Workout TBA'}</b><button class="btn pri paste" data-act="paste">${CLIP}Paste workout</button>${W.length?`<div class="two"><button class="btn" data-act="tbapick" aria-pressed="${tbaPick}">${LIST}Saved</button><button class="btn" data-act="tbarand">${DICE}Random</button></div>`:''}${tbaPick?pickList():''}<textarea class="f" id="tba-t" rows="7" placeholder="Or type it out:
+    :tbaOpen?`<div class="empty tba open" style="margin-top:20px"><b>${w?'Change workout':'Workout TBA'}</b>${W.length?`<div class="two"><button class="btn" data-act="tbapick" aria-pressed="${tbaPick}">${LIST}Saved</button><button class="btn" data-act="tbarand">${DICE}Random</button></div>`:''}${tbaPick?pickList():''}<textarea class="f" id="tba-t" rows="7" placeholder="Paste or type the workout
 Day 3
 - Plate RDL 2x10
 1). Bench - 4x6
 B). Row - 3x10">${esc(tbaText)}</textarea><div class="two"><button class="btn" data-act="tbacancel">Cancel</button><button class="btn pri" data-act="tbapost">Post</button></div></div>`
-    :`<button class="empty tba" data-act="tba" style="margin-top:20px;width:100%"><b>Workout TBA</b>Tap to paste, pick or randomize<span class="tplus">+</span></button>`;
+    :`<button class="empty tba" data-act="tba" style="margin-top:20px;width:100%"><b>Workout TBA</b>Paste, type, pick or randomize<span class="tplus">+</span></button>`;
   h+=w&&!tbaOpen?`${fmt(w,1)}${w.notes?`<p class="note">${esc(w.notes)}</p>`:''}`:(!canWrite&&!n?`<div class="empty" style="margin-top:20px"><b>Nothing set</b>No lift on this day yet.</div>`:tba);
   if(n?.note)h+=`<p class="note">${esc(n.note)}</p>`;
   if(n)h+=`<div class="row" style="margin-top:22px"><button class="btn sm" data-copy="${esc(n.id)}">Copy for group text</button><button class="btn sm" data-es="${esc(n.id)}">Edit lift</button>${w&&canWrite&&!tbaOpen?`<button class="btn sm" data-act="tba">Change workout</button>`:''}</div>`;
