@@ -38,18 +38,53 @@ function countdown(s){if(!s)return '';const [y,m,d]=s.date.split('-').map(Number
 function oops(err,fallback){console.error(err);const m=String(err?.message||'');toast(/row-level security|permission/i.test(m)?'You need to be in this group to do that':m&&m.length<80?m:(fallback||'Something went wrong. Try again.'))}
 
 // ---------- workout text parser ----------
+// Round/circuit headers: "4 rounds (rest 1:30) of:", "3 sets:", "12 min AMRAP", "EMOM 10", "For time:" ...
+const HDR=/^(?:\d+\s*(?:rounds?|rnds?|rds?|sets?)\b|\d+\s*(?:min(?:ute)?s?|')\s*(?:amrap|emom|on the clock)\b|amrap\b|emom\b|e\d+mom\b|every\s+\d|for\s+time\b|rft\b|tabata\b|circuit\b|chipper\b|death\s+by\b)/i;
+const UNIT='cal(?:orie)?s?|m|meters?|metres?|km|mi|miles?|yd|yds|yards?|ft|feet|sec|secs|seconds?|s|min|mins|minutes?|reps?|lbs?|kg|x';
+const QTY=new RegExp(`^(\\d+(?:[.:]\\d+)?(?:\\s*[x×]\\s*\\d+)?(?:\\s*(?:${UNIT})\\b\\.?)?)\\s+(?!(?:arm|leg|hand|handed|side|sided)\\b)([A-Za-z].*)$`,'i');
+const ABBR=/\b(kb|db|bb|rdl|ohp|sl|ghd|hspu|t2b|ttb|c2b|du|dus|rkb|wb|bj|amrap|emom)\b/gi;
+const cap=s=>s.replace(ABBR,m=>m.toUpperCase()).replace(/^[a-z]/,c=>c.toUpperCase());
+// hide text inside (...) and "1:30"-style times so we only split on the "real" separators
+const mask=s=>s.replace(/\([^)]*\)/g,m=>'_'.repeat(m.length)).replace(/\d:\d/g,'___');
+function topSplit(s,re){const m=mask(s),out=[];let i=0;for(const x of m.matchAll(re)){out.push(s.slice(i,x.index));i=x.index+x[0].length}out.push(s.slice(i));return out.map(x=>x.trim()).filter(Boolean)}
+function split(t){
+  t=t.replace(/\s+/g,' ').trim();
+  const m=[...mask(t).matchAll(/\s+[-\u2010-\u2015\u2212:]\s+/g)].pop();
+  if(m&&m.index>0)return{name:t.slice(0,m.index).trim(),rx:t.slice(m.index+m[0].length).trim()};
+  let q=t.match(QTY);if(q)return{name:cap(q[2]),rx:q[1]};            // "15 cal ski" -> Ski / 15 cal
+  q=t.match(/^(.+?)\s+(\d+\s*[x×]\s*\d.*)$/i);if(q)return{name:q[1],rx:q[2]}; // "Bench 3x8" -> Bench / 3x8
+  return{name:t,rx:''};
+}
+// "4 rounds (rest 1:30 between rounds) of : - 15 cal ski, 15 kb swing" -> header + inline items
+function header(t){
+  const mm=mask(t).match(/\s*(?:\bof\b\s*:?|:|\s[-\u2013\u2014]\s)\s*/i);
+  let hd=t,rest='';if(mm){hd=t.slice(0,mm.index);rest=t.slice(mm.index+mm[0].length)}
+  hd=hd.replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\s*(?:\bof)?\s*:?\s*$/i,'').trim();
+  rest=rest.replace(/^[-\u2010-\u2015\u2212\u2022*\s]+/,'');
+  return{hd,items:rest?topSplit(rest,/\s*(?:,|;|\s\+\s|\s\/\s|\s[-\u2013\u2014]\s)\s*/g).map(split):[]};
+}
+const LETTERS='ABCDEFGHIJKLMNOP';
 function parse(text){
   const out={title:'',warm:[],blocks:[],extra:[]};let last=null,cur=null;
-  const split=t=>{const m=[...t.matchAll(/\s+[-\u2010-\u2015\u2212:]\s+/g)].pop();return m&&m.index>0?{name:t.slice(0,m.index).trim(),rx:t.slice(m.index+m[0].length).trim()}:{name:t,rx:''}};
+  const add=(b,x)=>{x.l=LETTERS[b.items.length]||'Z';b.items.push(x);return x};
+  const newHdr=(n,t)=>{const h=header(t);cur={n:n||String(out.blocks.length+1),hd:h.hd,items:[]};out.blocks.push(cur);h.items.forEach(x=>last=add(cur,x));if(!h.items.length)last=null};
   for(const raw of String(text||'').split('\n')){
     const t=raw.trim();if(!t)continue;let m;
-    if(m=t.match(/^[-\u2010-\u2015\u2212\u2043\u2022\u00b7\u25cf\u25e6\u25aa*~>]+\s*(.+)$/)){last=split(m[1]);out.warm.push(last)}
-    else if(m=t.match(/^(\d+)\s*[).:]+\s*\.?\s*(.+)$/)){last={l:'A',...split(m[2])};cur={n:m[1],items:[last]};out.blocks.push(cur)}
-    else if(cur&&(m=t.match(/^([A-Za-z])\s*[).:]+\s*\.?\s*(.+)$/))){last={l:m[1].toUpperCase(),...split(m[2])};cur.items.push(last)}
+    if(HDR.test(t))newHdr('',t);
+    else if(m=t.match(/^[-\u2010-\u2015\u2212\u2043\u2022\u00b7\u25cf\u25e6\u25aa*~>]+\s*(.+)$/)){
+      if(HDR.test(m[1]))newHdr('',m[1]);
+      else if(cur&&cur.hd)last=add(cur,split(m[1]));
+      else{last=split(m[1]);out.warm.push(last)}}
+    else if(m=t.match(/^(\d+)\s*[).:]+\s*\.?\s*(.+)$/)){
+      if(HDR.test(m[2]))newHdr(m[1],m[2]);
+      else{last={l:'A',...split(m[2])};cur={n:m[1],items:[last]};out.blocks.push(cur)}}
+    else if(cur&&(m=t.match(/^([A-Za-z])\s*[).:]+\s*\.?\s*(.+)$/))){last={...split(m[2]),l:m[1].toUpperCase()};cur.items.push(last)}
+    else if(cur&&cur.hd&&/^rest\b/i.test(t))cur.hd+=` · ${t.replace(/\s*:$/,'')}`;
+    else if(cur&&cur.hd)topSplit(t,/\s*[,;]\s*/g).forEach(x=>last=add(cur,split(x)));
     else if(!out.title&&!out.warm.length&&!out.blocks.length)out.title=t;
     else if(!out.blocks.length&&/^warm[- ]?up:?$/i.test(t)){}
     else if(!out.blocks.length){last=split(t);out.warm.push(last)}
-    else if(last){const j=(last.rx?last.name+' - '+last.rx:last.name)+' '+t;Object.assign(last,split(j.replace(/\s+/g,' ')))}
+    else if(last){const j=(last.rx?last.name+' - '+last.rx:last.name)+' '+t;Object.assign(last,split(j))}
     else out.extra.push(t);
   }
   return out;
@@ -59,7 +94,7 @@ function fmt(w,home){
   const ed=(k,a,b)=>canWrite?` data-ei="${id}|${k}|${a}|${b}" role="button" tabindex="0"`:'';
   if(p.extra.length)h+=`<p class="meta">${p.extra.map(esc).join('<br>')}</p>`;
   if(p.warm.length)h+=`<h4>Warm-up</h4><div class="blks">${p.warm.map((x,i)=>`<div class="blk wb"><div class="num">${i+1}</div><div><div class="ex"${ed('w',i,0)}><span class="n">${esc(x.name)}</span><span class="rx">${esc(x.rx)}</span></div></div></div>`).join('')}</div>`;
-  if(p.blocks.length)h+=`<h4>Workout</h4><div class="blks">`+p.blocks.map((b,bi)=>`<div class="blk"><div class="num">${esc(b.n)}</div><div>${b.items.length>1?`<div class="ss">${b.items.length===2?'Superset':'Circuit'}</div>`:''}${b.items.map((x,ii)=>`<div class="ex"${ed('b',bi,ii)}><span>${b.items.length>1?`<span class="l">${esc(x.l)}</span>`:''}<span class="n">${esc(x.name)}</span></span><span class="rx">${esc(x.rx)}</span></div>`).join('')}</div></div>`).join('')+'</div>';
+  if(p.blocks.length)h+=`<h4>Workout</h4><div class="blks">`+p.blocks.map((b,bi)=>`<div class="blk"><div class="num">${esc(b.n)}</div><div>${b.hd?`<div class="ss hd">${esc(b.hd)}</div>`:b.items.length>1?`<div class="ss">${b.items.length===2?'Superset':'Circuit'}</div>`:''}${b.items.map((x,ii)=>`<div class="ex"${ed('b',bi,ii)}><span>${b.items.length>1||b.hd?`<span class="l">${esc(x.l)}</span>`:''}<span class="n">${esc(x.name)}</span></span><span class="rx">${esc(x.rx)}</span></div>`).join('')}</div></div>`).join('')+'</div>';
   if(!p.warm.length&&!p.blocks.length&&w.exercises)h=`<p class="raw">${esc(w.exercises)}</p>`;
   return h;
 }
@@ -68,7 +103,7 @@ function serialize(p){
   if(p.title)out.push(p.title,'');
   if(p.extra.length)out.push(...p.extra,'');
   if(p.warm.length)out.push(...p.warm.map(x=>'- '+line(x)),'');
-  for(const b of p.blocks){out.push(...b.items.map((x,i)=>(i?x.l:b.n)+'). '+line(x)),'')}
+  for(const b of p.blocks){if(b.hd)out.push(b.n+'). '+b.hd,...b.items.map(x=>x.l+'). '+line(x)),'');else out.push(...b.items.map((x,i)=>(i?x.l:b.n)+'). '+line(x)),'')}
   return out.join('\n').trim();
 }
 let editEx=null;
@@ -122,7 +157,7 @@ async function quickPost(text,sid){
   const p=parse(text);if(!p.blocks.length&&!p.warm.length)return toast("That doesn't look like a workout");
   const dy=dayOf(hd);
   const type=Object.keys(DEF_DAYS).find(k=>DEF_DAYS[k].includes(dy))||'Full body lift';
-  const row={group_id:gid,title:p.title||'Untitled workout',type,intensity:'Moderate',muscles:[],days:[dy],exercises:text,notes:'',updated_at:new Date().toISOString()};
+  const row={group_id:gid,title:p.title||p.blocks[0]?.hd||'Untitled workout',type,intensity:'Moderate',muscles:[],days:[dy],exercises:text,notes:'',updated_at:new Date().toISOString()};
   try{const {data,error}=await sb.from('workouts').insert(row).select().single();if(error)throw error;W=[...W,data];
     await ensureS({workout_id:data.id});
     tbaOpen=false;tbaText='';renderAll();toast('Workout posted')}catch(err){oops(err)}
@@ -214,7 +249,7 @@ function renderAll(){renderHome();renderWorkouts();renderMe();document.body.clas
 
 function show(v){view=v;for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.v===v);
   for(const k of ['home','workouts','me']){const s=$('#v-'+k);if(k===v&&s.hidden){s.hidden=false;s.style.animation='none';s.offsetHeight;s.style.animation=''}else if(k!==v)s.hidden=true}
-  $('#fab').style.display=v==='me'?'none':'';window.scrollTo(0,0);store.set('ktb-tab',v)}
+  $('#fab').style.display=v==='me'?'none':'';$('#app').scrollTo(0,0);store.set('ktb-tab',v)}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){tap();show(b.dataset.v)}});
 
 // ---------- data ----------
@@ -295,7 +330,7 @@ function openW(w,attach){editW=w||null;attachTo=attach||null;const f=$('#fw');f.
 $('#fw').addEventListener('submit',async e=>{
   if(e.submitter?.value!=='save')return;e.preventDefault();const f=e.target;
   const ex=f.exercises.value.trim();if(!ex)return toast('Paste the workout first');
-  const row={group_id:gid,title:f.title.value.trim()||parse(ex).title||'Untitled workout',type:f.type.value,intensity:f.intensity.value,muscles:[...pickM],days:DAYS.filter(d=>pickD.has(d)),exercises:ex,notes:f.notes.value.trim(),updated_at:new Date().toISOString()};
+  const row={group_id:gid,title:f.title.value.trim()||parse(ex).title||parse(ex).blocks[0]?.hd||'Untitled workout',type:f.type.value,intensity:f.intensity.value,muscles:[...pickM],days:DAYS.filter(d=>pickD.has(d)),exercises:ex,notes:f.notes.value.trim(),updated_at:new Date().toISOString()};
   try{const q=editW?sb.from('workouts').update(row).eq('id',editW.id):sb.from('workouts').insert(row);
     const {data,error}=await q.select().single();if(error)throw error;
     W=[...W.filter(w=>w.id!==data.id),data];renderAll();$('#dw').close();toast('Workout saved');
@@ -406,7 +441,7 @@ document.addEventListener('click',async e=>{
     if(a==='resetno'){resetArm=false;return renderHome()}
     if(a==='resetyes'){resetArm=false;const ids=S.filter(x=>x.date===hd).map(x=>x.id);
       if(ids.length){const {error}=await sb.from('sessions').delete().in('id',ids);if(error)return oops(error)}
-      S=S.filter(x=>!ids.includes(x.id));tbaOpen=false;tbaPick=false;tbaText='';locOpen=false;renderAll();window.scrollTo({top:0,behavior:'smooth'});return toast('Day reset')}
+      S=S.filter(x=>!ids.includes(x.id));tbaOpen=false;tbaPick=false;tbaText='';locOpen=false;renderAll();$('#app').scrollTo({top:0,behavior:'smooth'});return toast('Day reset')}
     if(a==='savelift'){tap();const txt=$('#tba-t')?.value.trim();if(tbaOpen&&txt)return quickPost(txt);
       try{await ensureS({});tbaOpen=false;tbaPick=false;renderAll();const d=pdate(hd).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});toast('Lift saved for '+d)}catch(err){oops(err)}return}
     if(a==='dprev')return goDay(shift(hd,-1),-1);
@@ -453,7 +488,7 @@ document.addEventListener('click',async e=>{
   else if(d.ns!==undefined){e.preventDefault();d.ns?openS(null,d.ns):openS(null,null,hd)}
   else if(d.copy){const s=S.find(x=>x.id===d.copy);try{await navigator.clipboard.writeText(groupText(s));toast('Copied for the group chat')}catch(err){toast('Copy was blocked on this device')}}
 });
-$('#fab').addEventListener('click',()=>{tap();if(!gid){toast('First, create your group');$('#fg').reset();return $('#dg').showModal()}const n=dayS();if(view==='home'&&!(n&&n.workout_id)&&canWrite){tbaOpen=true;renderHome();window.scrollTo(0,0);return setTimeout(()=>$('#tba-t')?.focus({preventScroll:true}),50)}openW(null)});
+$('#fab').addEventListener('click',()=>{tap();if(!gid){toast('First, create your group');$('#fg').reset();return $('#dg').showModal()}const n=dayS();if(view==='home'&&!(n&&n.workout_id)&&canWrite){tbaOpen=true;renderHome();$('#app').scrollTo(0,0);return setTimeout(()=>$('#tba-t')?.focus({preventScroll:true}),50)}openW(null)});
 {let sx=0,sy=0,ok=false;
   document.addEventListener('touchstart',e=>{const t=e.touches[0];ok=view==='home'&&e.touches.length===1&&!e.target.closest('textarea,input,select,.fpanel,dialog,.tabs,#auth');sx=t.clientX;sy=t.clientY},{passive:true});
   document.addEventListener('touchend',e=>{if(!ok||!gid||view!=='home'||document.querySelector('dialog[open]'))return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)goDay(shift(hd,dx<0?1:-1),dx<0?1:-1)},{passive:true})}
@@ -480,3 +515,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
   let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)location.reload();had=true});
 }
 }
+
+// iOS can leave the page shifted after the keyboard closes, which floats the tab bar mid-screen. Snap it back.
+document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.matches?.('input,textarea,select')&&(window.scrollY||document.documentElement.scrollTop))window.scrollTo(0,0)},60));
+window.visualViewport?.addEventListener('resize',()=>{if(window.visualViewport.height>=window.innerHeight-1&&window.scrollY)window.scrollTo(0,0)});
