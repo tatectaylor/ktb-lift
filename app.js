@@ -73,6 +73,7 @@ function parse(text){
     if(HDR.test(t))newHdr('',t);
     else if(m=t.match(/^[-\u2010-\u2015\u2212\u2043\u2022\u00b7\u25cf\u25e6\u25aa*~>]+\s*(.+)$/)){
       if(HDR.test(m[1]))newHdr('',m[1]);
+      else if(cur&&cur.hd&&/^rest\b/i.test(m[1]))cur.hd+=` · ${m[1].replace(/\s*:$/,'')}`;
       else if(cur&&cur.hd)last=add(cur,split(m[1]));
       else{last=split(m[1]);out.warm.push(last)}}
     else if(m=t.match(/^(\d+)\s*[).:]+\s*\.?\s*(.+)$/)){
