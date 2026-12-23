@@ -11,6 +11,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="KTB Lift">
 <link rel="manifest" href="/manifest.webmanifest">
+<script>
+// iPhone browser tab: drop the manifest (its start_url is "/") so Add to Home Screen saves this exact link, invite code included.
+window.KTB_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+window.KTB_STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+if(window.KTB_IOS&&!window.KTB_STANDALONE)document.querySelector('link[rel=manifest]').remove();
+</script>
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -158,6 +164,10 @@ select.f{appearance:none;background:var(--s2) url("data:image/svg+xml,%3Csvg xml
 .gbox h1{font-size:44px}
 .gform{display:grid;gap:10px;margin-top:8px}
 .gform .btn{height:52px;font-size:16px}
+.gform[hidden]{display:none}
+.steps{margin:0;padding:18px 18px 18px 38px;display:grid;gap:12px;text-align:left;background:var(--s1);border:1px solid var(--hair);border-radius:18px}
+.steps li::marker{color:var(--or);font-weight:700}
+.gform p{margin:0}
 .glist{display:grid;gap:8px}
 .grow{display:grid;grid-template-columns:minmax(0,1fr) auto 22px;align-items:center;gap:10px;text-align:left;padding:14px 16px;border-radius:16px;background:var(--s1);border:1px solid var(--hair)}
 .grow .gname{font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -266,6 +276,16 @@ button.empty.tba{display:block;font:inherit;color:var(--mute);cursor:pointer;pos
   <img src="/icons/icon-192.png" alt="" class="glogo">
   <h1>KTB Lift</h1>
   <p class="meta" id="au-sub">The crew's lift of the day.</p>
+  <div id="au-install" class="gform" hidden>
+    <ol class="steps">
+      <li>Tap <b>Share</b> in Safari. If you don't see it, tap <b>•••</b> first.</li>
+      <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open <b>KTB Lift</b> from your home screen and type your name there.</li>
+    </ol>
+    <p class="meta" id="au-code" hidden>Your invite code is <b></b>, in case it asks.</p>
+    <p class="meta" style="font-size:13px">Opened this inside another app? Open it in Safari first.</p>
+    <button type="button" class="btn ghost sm" id="au-browser">Use it in the browser instead</button>
+  </div>
   <form id="fa" class="gform">
     <input class="f" name="name" maxlength="40" autocomplete="given-name" placeholder="Your name" required>
     <input class="f code" name="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Invite code (optional)">
@@ -370,6 +390,6 @@ button.empty.tba{display:block;font:inherit;color:var(--mute);cursor:pointer;pos
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="/config.js"></script>
-<script src="/app.js?v=26"></script>
+<script src="/app.js?v=27"></script>
 </body>
 </html>
