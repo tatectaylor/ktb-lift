@@ -285,6 +285,7 @@ async function selectGroup(id){
   chan.subscribe();
 }
 async function boot(){
+  if(location.search)history.replaceState(null,'','/');
   $('#auth').hidden=true;$('#app').hidden=false;$('#tabs').hidden=false;$('#fab').hidden=false;
   let tab=store.get('ktb-tab')||'home';show(['home','workouts','me'].includes(tab)?tab:'home');
   try{
@@ -300,12 +301,19 @@ async function boot(){
 }
 
 // ---------- auth ----------
-const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+// On iPhone, Safari and the home-screen app don't share storage, so joining in both makes two people.
+// Ask people to install first and join only from the home-screen app.
+const standalone=window.KTB_STANDALONE,ios=window.KTB_IOS;
+let installFirst=ios&&!standalone;
 function showAuth(){
   $('#app').hidden=true;$('#tabs').hidden=true;$('#fab').hidden=true;$('#auth').hidden=false;
   const code=store.get('ktb-join');if(code){$('#fa').code.value=code;$('#au-sub').textContent="You've been invited to join a crew."}
-  $('#au-tip').hidden=standalone||!/iPhone|iPad|Android/i.test(navigator.userAgent);
+  $('#au-install').hidden=!installFirst;$('#fa').hidden=installFirst;
+  if(installFirst)$('#au-sub').textContent=code?"You've been invited to join a crew. Add the app first, then join from there.":'Add the app first, then join from there.';
+  $('#au-code').hidden=!code;$('#au-code b').textContent=code||'';
+  $('#au-tip').hidden=standalone||ios||!/Android/i.test(navigator.userAgent);
 }
+$('#au-browser').addEventListener('click',()=>{installFirst=false;showAuth();$('#au-sub').textContent='If you add the app to your home screen later, you would have to join again as a second person.'});
 $('#fa').addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,msg=$('#au-msg'),name=f.name.value.trim(),code=f.code.value.trim().toUpperCase();
   if(!name)return f.name.focus();
@@ -500,7 +508,13 @@ document.addEventListener('visibilitychange',async()=>{if(document.visibilitySta
 
 // ---------- start ----------
 const params=new URLSearchParams(location.search);
-if(params.get('join')){store.set('ktb-join',params.get('join').toUpperCase());history.replaceState(null,'','/')}
+if(params.get('join')){
+  const code=params.get('join').toUpperCase();
+  // The iPhone home-screen icon opens the invite link on every launch, so only use each code once there.
+  if(!(ios&&standalone&&store.get('ktb-link')===code)){store.set('ktb-join',code);if(ios&&standalone)store.set('ktb-link',code)}
+  // Keep the code in the address in an iPhone browser: Add to Home Screen saves it.
+  if(!ios||standalone)history.replaceState(null,'','/');
+}
 const cfg=window.KTB_CONFIG||{};
 if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY||!window.supabase){$('#setup').hidden=false}
 else{
