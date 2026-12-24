@@ -63,21 +63,38 @@ function header(t){
   rest=rest.replace(/^[-\u2010-\u2015\u2212\u2022*\s]+/,'');
   return{hd,items:rest?topSplit(rest,/\s*(?:,|;|\s\+\s|\s\/\s|\s[-\u2013\u2014]\s)\s*/g).map(split):[]};
 }
+// "Block A with 155# bar": a labelled heading whose moves sit on the lines below it
+const BLK=/^(?:block|part|section|station)\s+(?:[A-Z]|\d+)\b/i;
+const NUMBERED=/^\d+\s*[).:]+\s*\.?\s*\S/;
+// Is lines[i] a heading for the lines under it, rather than a move that just wrapped?
+function heads(lines,i,t){
+  const a=lines[i+1]||'',b=lines[i+2]||'';
+  if(!a||NUMBERED.test(a)||HDR.test(a))return false;
+  if(BLK.test(t)||/^A\s*[).:]/.test(a))return true;
+  return !split(t).rx&&QTY.test(a)&&QTY.test(b);                // two or more "100 DL" lines in a row
+}
 const LETTERS='ABCDEFGHIJKLMNOP';
 function parse(text){
-  const out={title:'',warm:[],blocks:[],extra:[]};let last=null,cur=null;
+  const out={title:'',warm:[],intro:'',blocks:[],extra:[]};let last=null,cur=null,auto=false;
   const add=(b,x)=>{x.l=LETTERS[b.items.length]||'Z';b.items.push(x);return x};
   const newHdr=(n,t)=>{const h=header(t);cur={n:n||String(out.blocks.length+1),hd:h.hd,items:[]};out.blocks.push(cur);h.items.forEach(x=>last=add(cur,x));if(!h.items.length)last=null};
-  for(const raw of String(text||'').split('\n')){
-    const t=raw.trim();if(!t)continue;let m;
-    if(HDR.test(t))newHdr('',t);
+  const heading=(n,t)=>{cur={n:n||String(out.blocks.length+1),hd:t.replace(/\s*:$/,''),items:[]};out.blocks.push(cur);last=null};
+  // "For time" with only numbered blocks after it describes the whole workout, so it isn't a block itself
+  const liftIntro=n=>{const b=out.blocks[0];if(out.blocks.length===1&&b.hd&&!b.items.length&&(auto||+n<=+b.n||b.n==='0')){out.intro=b.hd;out.blocks=[]}};
+  const lines=String(text||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  for(let i=0;i<lines.length;i++){
+    const t=lines[i];let m;
+    if(HDR.test(t)){auto=!out.blocks.length;newHdr('',t)}
+    else if(BLK.test(t)&&heads(lines,i,t)){liftIntro(1);heading('',t)}
     else if(m=t.match(/^[-\u2010-\u2015\u2212\u2043\u2022\u00b7\u25cf\u25e6\u25aa*~>]+\s*(.+)$/)){
       if(HDR.test(m[1]))newHdr('',m[1]);
       else if(cur&&cur.hd&&/^rest\b/i.test(m[1]))cur.hd+=` · ${m[1].replace(/\s*:$/,'')}`;
       else if(cur&&cur.hd)last=add(cur,split(m[1]));
       else{last=split(m[1]);out.warm.push(last)}}
     else if(m=t.match(/^(\d+)\s*[).:]+\s*\.?\s*(.+)$/)){
+      liftIntro(m[1]);
       if(HDR.test(m[2]))newHdr(m[1],m[2]);
+      else if(heads(lines,i,m[2]))heading(m[1],m[2]);
       else{last={l:'A',...split(m[2])};cur={n:m[1],items:[last]};out.blocks.push(cur)}}
     else if(cur&&(m=t.match(/^([A-Za-z])\s*[).:]+\s*\.?\s*(.+)$/))){last={...split(m[2]),l:m[1].toUpperCase()};cur.items.push(last)}
     else if(cur&&cur.hd&&/^rest\b/i.test(t))cur.hd+=` · ${t.replace(/\s*:$/,'')}`;
@@ -95,7 +112,7 @@ function fmt(w,home){
   const ed=(k,a,b)=>canWrite?` data-ei="${id}|${k}|${a}|${b}" role="button" tabindex="0"`:'';
   if(p.extra.length)h+=`<p class="meta">${p.extra.map(esc).join('<br>')}</p>`;
   if(p.warm.length)h+=`<h4>Warm-up</h4><div class="blks">${p.warm.map((x,i)=>`<div class="blk wb"><div class="num">${i+1}</div><div><div class="ex"${ed('w',i,0)}><span class="n">${esc(x.name)}</span><span class="rx">${esc(x.rx)}</span></div></div></div>`).join('')}</div>`;
-  if(p.blocks.length)h+=`<h4>Workout</h4><div class="blks">`+p.blocks.map((b,bi)=>`<div class="blk"><div class="num">${esc(b.n)}</div><div>${b.hd?`<div class="ss hd">${esc(b.hd)}</div>`:b.items.length>1?`<div class="ss">${b.items.length===2?'Superset':'Circuit'}</div>`:''}${b.items.map((x,ii)=>`<div class="ex"${ed('b',bi,ii)}><span>${b.items.length>1||b.hd?`<span class="l">${esc(x.l)}</span>`:''}<span class="n">${esc(x.name)}</span></span><span class="rx">${esc(x.rx)}</span></div>`).join('')}</div></div>`).join('')+'</div>';
+  if(p.blocks.length)h+=`<h4>Workout</h4>${p.intro?`<p class="intro">${esc(p.intro)}</p>`:''}<div class="blks">`+p.blocks.map((b,bi)=>`<div class="blk"><div class="num">${esc(b.n)}</div><div>${b.hd?`<div class="ss hd">${esc(b.hd)}</div>`:b.items.length>1?`<div class="ss">${b.items.length===2?'Superset':'Circuit'}</div>`:''}${b.items.map((x,ii)=>`<div class="ex"${ed('b',bi,ii)}><span>${b.items.length>1||b.hd?`<span class="l">${esc(x.l)}</span>`:''}<span class="n">${esc(x.name)}</span></span><span class="rx">${esc(x.rx)}</span></div>`).join('')}</div></div>`).join('')+'</div>';
   if(!p.warm.length&&!p.blocks.length&&w.exercises)h=`<p class="raw">${esc(w.exercises)}</p>`;
   return h;
 }
@@ -104,6 +121,7 @@ function serialize(p){
   if(p.title)out.push(p.title,'');
   if(p.extra.length)out.push(...p.extra,'');
   if(p.warm.length)out.push(...p.warm.map(x=>'- '+line(x)),'');
+  if(p.intro)out.push(p.intro,'');
   for(const b of p.blocks){if(b.hd)out.push(b.n+'). '+b.hd,...b.items.map(x=>x.l+'). '+line(x)),'');else out.push(...b.items.map((x,i)=>(i?x.l:b.n)+'). '+line(x)),'')}
   return out.join('\n').trim();
 }
@@ -158,7 +176,7 @@ async function quickPost(text,sid){
   const p=parse(text);if(!p.blocks.length&&!p.warm.length)return toast("That doesn't look like a workout");
   const dy=dayOf(hd);
   const type=Object.keys(DEF_DAYS).find(k=>DEF_DAYS[k].includes(dy))||'Full body lift';
-  const row={group_id:gid,title:p.title||p.blocks[0]?.hd||'Untitled workout',type,intensity:'Moderate',muscles:[],days:[dy],exercises:text,notes:'',updated_at:new Date().toISOString()};
+  const row={group_id:gid,title:p.title||p.intro||p.blocks[0]?.hd||'Untitled workout',type,intensity:'Moderate',muscles:[],days:[dy],exercises:text,notes:'',updated_at:new Date().toISOString()};
   try{const {data,error}=await sb.from('workouts').insert(row).select().single();if(error)throw error;W=[...W,data];
     await ensureS({workout_id:data.id});
     tbaOpen=false;tbaText='';renderAll();toast('Workout posted')}catch(err){oops(err)}
@@ -331,7 +349,7 @@ function openW(w,attach){editW=w||null;attachTo=attach||null;const f=$('#fw');f.
 $('#fw').addEventListener('submit',async e=>{
   if(e.submitter?.value!=='save')return;e.preventDefault();const f=e.target;
   const ex=f.exercises.value.trim();if(!ex)return toast('Paste the workout first');
-  const row={group_id:gid,title:f.title.value.trim()||parse(ex).title||parse(ex).blocks[0]?.hd||'Untitled workout',type:f.type.value,intensity:f.intensity.value,muscles:[...pickM],days:DAYS.filter(d=>pickD.has(d)),exercises:ex,notes:f.notes.value.trim(),updated_at:new Date().toISOString()};
+  const row={group_id:gid,title:f.title.value.trim()||parse(ex).title||parse(ex).intro||parse(ex).blocks[0]?.hd||'Untitled workout',type:f.type.value,intensity:f.intensity.value,muscles:[...pickM],days:DAYS.filter(d=>pickD.has(d)),exercises:ex,notes:f.notes.value.trim(),updated_at:new Date().toISOString()};
   try{const q=editW?sb.from('workouts').update(row).eq('id',editW.id):sb.from('workouts').insert(row);
     const {data,error}=await q.select().single();if(error)throw error;
     W=[...W.filter(w=>w.id!==data.id),data];renderAll();$('#dw').close();toast('Workout saved');
